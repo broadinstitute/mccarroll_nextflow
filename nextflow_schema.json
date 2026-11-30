@@ -320,8 +320,8 @@
     },
     "useLibdeflate": {
       "type": "boolean",
-      "description": "Add --USE_JDK_DEFLATER true --USE_JDK_INFLATER true to Drop-seq Java programs so they use htsjdk's libdeflate instead of the Intel GKL (de)flater. Intended for A/B performance testing.",
-      "default": false
+      "description": "Add --USE_JDK_DEFLATER true --USE_JDK_INFLATER true to Drop-seq Java programs so they use htsjdk's libdeflate instead of the Intel GKL (de)flater. Set to false to use the Intel GKL instead.",
+      "default": true
     },
     "useCBRBInitialization": {
       "type": "boolean",

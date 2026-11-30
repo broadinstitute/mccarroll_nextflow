@@ -178,8 +178,8 @@ Drop-seq Java programs that support `--NUM_THREADS` are run with `--NUM_THREADS 
 requested by the process label (`process_dual` is 2 CPUs / 6 GB, `process_low` is 2 CPUs / 12 GB, and so on). To change the thread count for a process,
 change its CPU request in your config rather than editing the module.
 
-Set the boolean parameter `useLibdeflate` (default `false`) to add `--USE_JDK_DEFLATER true --USE_JDK_INFLATER true` to every Drop-seq Java program.
-Despite the names, these flags select htsjdk's libdeflate instead of the Intel GKL (de)flater. It is provided for A/B performance testing: libdeflate is
+Set the boolean parameter `useLibdeflate` (default `true`) to add `--USE_JDK_DEFLATER true --USE_JDK_INFLATER true` to every Drop-seq Java program.
+Despite the names, these flags select htsjdk's libdeflate instead of the Intel GKL (de)flater. It is on by default; pass `--useLibdeflate false` to use the Intel GKL. libdeflate is
 faster at compression level 5 but slower at level 1, and the inflater only helps on compressed input. Picard, GATK and STAR modules are not affected.
 
 ### Custom Containers
