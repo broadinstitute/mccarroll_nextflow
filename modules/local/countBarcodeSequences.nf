@@ -1,8 +1,6 @@
 process COUNT_BARCODE_SEQUENCES {
     tag "${libraryName}"
     label 'process_low'
-    // CPUs come from the label.  Memory is set in conf/modules.config (withName: COUNT_BARCODE_SEQUENCES)
-    // because a label's memory would otherwise override a directive here.
 
     container 'quay.io/broadinstitute/drop-seq_java:current'
 
