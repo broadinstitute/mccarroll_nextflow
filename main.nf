@@ -38,6 +38,8 @@ params {
     beadStructure: String?
     referenceOverride: List<String> = []
     starAlignVersion: String?
+    // Fallback to the old behavior: run STAR_ALIGN with a single thread instead of the CPUs of its process label.
+    forceStarSingleThread: Boolean = false
     minAllowedBarcodesFraction: Float = 0.1
 
     // cbrb parameters
