@@ -50,6 +50,7 @@ process DIGITAL_EXPRESSION {
         --STRAND_STRATEGY ${strandStrategy} \
         ${locusFunctionArgs} \
         ${metagene_args} \
-        --NUM_THREADS ${task.cpus} ${task.ext.libdeflateArgs ?: ''}
+        --NUM_THREADS ${task.cpus} \
+        ${task.ext.libdeflateArgs ?: ''}
     """
 }

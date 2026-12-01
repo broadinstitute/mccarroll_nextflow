@@ -29,6 +29,7 @@ process GATHER_UMI_READ_INTERVALS {
         --FUNCTIONAL_STRATEGY ${functionalStrategy} \
         --STRAND_STRATEGY ${strandStrategy} \
         ${locusFunctionArgs} \
-        --NUM_THREADS ${task.cpus} ${task.ext.libdeflateArgs ?: ''}
+        --NUM_THREADS ${task.cpus} \
+        ${task.ext.libdeflateArgs ?: ''}
     """
 }

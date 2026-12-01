@@ -29,6 +29,7 @@ process DISCOVER_META_GENES {
         --FUNCTIONAL_STRATEGY ${functionalStrategy} \
         ${locusFunctionArgs} \
         --REPORT ${output_report} \
-        --NUM_THREADS ${task.cpus} ${task.ext.libdeflateArgs ?: ''}
+        --NUM_THREADS ${task.cpus} \
+        ${task.ext.libdeflateArgs ?: ''}
     """
 }

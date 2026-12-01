@@ -18,6 +18,7 @@ process GATHER_READ_QUALITY_METRICS {
         -m ${javaMemMb}m \
         --INPUT ${bam} \
         --OUTPUT ${output_file} \
-        --NUM_THREADS ${task.cpus} ${task.ext.libdeflateArgs ?: ''}
+        --NUM_THREADS ${task.cpus} \
+        ${task.ext.libdeflateArgs ?: ''}
     """
 }

@@ -20,6 +20,7 @@ process MERGE_DGE_SUMMARIES {
         -m ${javaMemMb}m \
         --INPUT ${dgeSummaries.join(' --INPUT ')} \
         --OUTPUT ${output_file} \
-        ${otherArgs ?: ''} ${task.ext.libdeflateArgs ?: ''}
+        ${otherArgs ?: ''} \
+        ${task.ext.libdeflateArgs ?: ''}
     """
 }

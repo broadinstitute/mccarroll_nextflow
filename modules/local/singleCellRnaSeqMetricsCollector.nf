@@ -34,6 +34,7 @@ process SINGLE_CELL_RNA_SEQ_METRICS_COLLECTOR {
         ${mtSequencesArgs.join(' ')} \
         --VALIDATION_STRINGENCY SILENT \
         --READER_THREADS 1 \
-        --WORKER_THREADS ${task.cpus} ${task.ext.libdeflateArgs ?: ''}
+        --WORKER_THREADS ${task.cpus} \
+        ${task.ext.libdeflateArgs ?: ''}
     """
 }

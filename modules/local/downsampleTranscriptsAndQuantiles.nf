@@ -21,6 +21,7 @@ process DOWNSAMPLE_TRANSCRIPTS_AND_QUANTILES {
           --INPUT ${molBc} \
           --CELL_BC_FILE ${selectedCells} \
           --OUTPUT_HISTOGRAM_FILE ${output_file} \
-          --NUM_THREADS ${task.cpus} ${task.ext.libdeflateArgs ?: ''}
+          --NUM_THREADS ${task.cpus} \
+          ${task.ext.libdeflateArgs ?: ''}
     """
 }

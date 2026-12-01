@@ -31,6 +31,7 @@ process CREATE_META_GENE_BAM {
         --KNOWN_META_GENE_FILE ${metaGeneReport} \
         ${locusFunctionArgs} \
         --OUTPUT ${output_file} \
-        --NUM_THREADS ${task.cpus} ${task.ext.libdeflateArgs ?: ''}
+        --NUM_THREADS ${task.cpus} \
+        ${task.ext.libdeflateArgs ?: ''}
     """
 }

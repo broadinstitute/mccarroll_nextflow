@@ -30,6 +30,7 @@ process COUNT_BARCODE_SEQUENCES {
         --ALLOWED_BARCODES '${allowedBarcodes}' \
         --OUTPUT '${output_file}' \
         --INPUT ${bams.join(' --INPUT ')} \
-        --NUM_THREADS ${task.cpus} ${task.ext.libdeflateArgs ?: ''}
+        --NUM_THREADS ${task.cpus} \
+        ${task.ext.libdeflateArgs ?: ''}
     """
 }

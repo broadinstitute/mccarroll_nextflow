@@ -35,6 +35,7 @@ process SPLIT_BAM_BY_CELL {
         --REPORT ${report} \
         --OUTPUT_MANIFEST ${manifest} \
         --OUTPUT_LIST ${bam_list} \
-        --NUM_THREADS ${task.cpus} ${task.ext.libdeflateArgs ?: ''}
+        --NUM_THREADS ${task.cpus} \
+        ${task.ext.libdeflateArgs ?: ''}
     """
 }

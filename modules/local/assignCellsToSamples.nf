@@ -49,6 +49,7 @@ process ASSIGN_CELLS_TO_SAMPLES {
           --FUNCTIONAL_STRATEGY ${functionalStrategy} \
           --NUM_THREADS ${task.cpus} \
           ${locusFunctionArgs} \
-          ${nonAutosomesString} ${task.ext.libdeflateArgs ?: ''}
+          ${nonAutosomesString} \
+          ${task.ext.libdeflateArgs ?: ''}
     """
 }

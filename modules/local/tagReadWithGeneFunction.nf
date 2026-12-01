@@ -23,6 +23,7 @@ process TAG_READ_WITH_GENE_FUNCTION {
           --ANNOTATIONS_FILE ${gtf} \
           --COMPRESSION_LEVEL 0 \
           --VALIDATION_STRINGENCY SILENT \
-          --NUM_THREADS ${task.cpus} ${task.ext.libdeflateArgs ?: ''}
+          --NUM_THREADS ${task.cpus} \
+          ${task.ext.libdeflateArgs ?: ''}
     """
 }

@@ -39,8 +39,6 @@ params {
     referenceOverride: List<String> = []
     starAlignVersion: String?
     minAllowedBarcodesFraction: Float = 0.1
-    // Use htsjdk's libdeflate (--USE_JDK_DEFLATER/INFLATER) in Drop-seq Java programs.  Enabled by default; set false to use the Intel GKL.
-    useLibdeflate: Boolean = true
 
     // cbrb parameters
     useSvmParameterEstimation: Boolean = true

@@ -16,6 +16,7 @@ process VALIDATE_ALIGNED_SAM {
     """
      ValidateAlignedSam  \
         -m ${javaMemMb}m \
-        --INPUT_BAM ${alignedBam} ${task.ext.libdeflateArgs ?: ''}
+        --INPUT_BAM ${alignedBam} \
+        ${task.ext.libdeflateArgs ?: ''}
     """
 }

@@ -44,6 +44,7 @@ process MARK_CHIMERIC_READS {
           --COMPRESSION_LEVEL 0 \
           --CREATE_INDEX ${createIndex} \
           --VALIDATION_STRINGENCY SILENT \
-          --NUM_THREADS ${task.cpus} ${task.ext.libdeflateArgs ?: ''}
+          --NUM_THREADS ${task.cpus} \
+          ${task.ext.libdeflateArgs ?: ''}
     """
 }

@@ -24,6 +24,7 @@ process BAM_TAG_HISTOGRAM {
           --TAG ${tag} \
           --FILTER_PCR_DUPLICATES false \
           --VALIDATION_STRINGENCY SILENT \
-          --NUM_THREADS ${task.cpus} ${task.ext.libdeflateArgs ?: ''}
+          --NUM_THREADS ${task.cpus} \
+          ${task.ext.libdeflateArgs ?: ''}
     """
 }

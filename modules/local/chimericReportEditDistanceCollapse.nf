@@ -21,6 +21,7 @@ process CHIMERIC_REPORT_EDIT_DISTANCE_COLLAPSE {
         --OUTPUT ${output_file} \
         --CELL_BC_FILE ${selectedCells} \
         --IGNORE_CHIMERIC true \
-        --NUM_THREADS ${task.cpus} ${task.ext.libdeflateArgs ?: ''}
+        --NUM_THREADS ${task.cpus} \
+        ${task.ext.libdeflateArgs ?: ''}
     """
 }

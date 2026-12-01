@@ -175,10 +175,11 @@ To change the resource requests, please see the [max resources](https://nf-co.re
 ### Threading and the (de)flater codec
 
 Drop-seq Java programs that support `--NUM_THREADS` are run with `--NUM_THREADS ${task.cpus}`, so the number of threads follows the CPUs
-requested by the process label (`process_dual` is 2 CPUs / 6 GB, `process_low` is 2 CPUs / 12 GB, and so on). To change the thread count for a process,
+requested by the process label (`process_low` is 2 CPUs / 12 GB, and so on) or by a `withName` entry in `conf/modules.config`. To change the thread count for a process,
 change its CPU request in your config rather than editing the module.
 
-Set the boolean parameter `useLibdeflate` (default `true`) to add `--USE_JDK_DEFLATER true --USE_JDK_INFLATER true` to every Drop-seq Java program.
+Set the boolean parameter `useLibdeflate` (default `true`) to add `--USE_JDK_DEFLATER true --USE_JDK_INFLATER true` to every Drop-seq Java program
+(the processes listed in the `ext.libdeflateArgs` selector in `conf/modules.config`; override `ext.libdeflateArgs` in your config to change a single process).
 Despite the names, these flags select htsjdk's libdeflate instead of the Intel GKL (de)flater. It is on by default; pass `--useLibdeflate false` to use the Intel GKL. libdeflate is
 faster at compression level 5 but slower at level 1, and the inflater only helps on compressed input. Picard, GATK and STAR modules are not affected.
 
