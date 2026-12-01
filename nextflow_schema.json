@@ -323,6 +323,11 @@
       "type": ["number", "null"],
       "description": "For manual cell selection"
     },
+    "useLibdeflate": {
+      "type": "boolean",
+      "description": "Add --USE_JDK_DEFLATER true --USE_JDK_INFLATER true to Drop-seq Java programs so they use htsjdk's libdeflate instead of the Intel GKL (de)flater. Set to false to use the Intel GKL instead.",
+      "default": true
+    },
     "useCBRBInitialization": {
       "type": "boolean",
       "description": "DropSift cell selection option",

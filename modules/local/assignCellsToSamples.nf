@@ -47,7 +47,9 @@ process ASSIGN_CELLS_TO_SAMPLES {
           --CELL_CONTAMINATION_ESTIMATE_FILE ${cbrbCellSelectionReport} \
           --ALLELE_FREQUENCY_ESTIMATE_FILE ${alleleFrequency} \
           --FUNCTIONAL_STRATEGY ${functionalStrategy} \
+          --NUM_THREADS ${task.cpus} \
           ${locusFunctionArgs} \
-          ${nonAutosomesString}
+          ${nonAutosomesString} \
+          ${task.ext.libdeflateArgs ?: ''}
     """
 }

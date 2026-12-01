@@ -2,7 +2,7 @@ include { locusFunctionClpArguments } from '../../modules/local/locusFunction.nf
 
 process GATHER_DIGITAL_ALLELE_COUNTS {
     tag "${meta.id}"
-    label 'process_low'
+    label 'process_medium'
 
     container 'quay.io/broadinstitute/drop-seq_java:current'
 
@@ -39,6 +39,8 @@ process GATHER_DIGITAL_ALLELE_COUNTS {
           ${nonAutosomesString} \
           --SINGLE_VARIANT_READS false \
           --MULTI_GENES_PER_READ false \
-          --READ_MQ ${readMq}
+          --READ_MQ ${readMq} \
+          --NUM_THREADS ${task.cpus} \
+          ${task.ext.libdeflateArgs ?: ''}
     """
 }
