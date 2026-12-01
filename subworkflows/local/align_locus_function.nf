@@ -61,9 +61,8 @@ workflow align_locus_function_workflow {
         tuple(meta + [single_end: true], bam)
     }
     // Zamboni alignment workflow streams STAR output into SortSam, but I don't think this can be done using nf-core
-    // STAR_ALIGN.  Instead, I'll have STAR_ALIGN write BAM files to disk and then invoke SortSam.  It is possible
-    // that sorting is unnecessary, because perhaps single-threaded STAR produces BAM that is in the same order
-    // as input BAM.
+    // STAR_ALIGN.  Instead, I'll have STAR_ALIGN write BAM files to disk and then invoke SortSam.  STAR_ALIGN is
+    // multi-threaded (see conf/modules.config), so its output is not in input order and the sort is required.
     // The STAR genome index directory is resolved from the STAR version pinned in
     // modules/nf-core/star/align/environment.yml (see getStarAlignVersion in ReferenceMetadataLocator.nf).
 
