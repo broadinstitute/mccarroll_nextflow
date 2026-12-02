@@ -28,7 +28,6 @@ include { GATHER_READ_QUALITY_METRICS                  } from '../../modules/loc
 include { MERGE_READ_QUALITY_METRICS                   } from '../../modules/local/mergeReadQualityMetrics.nf'
 include { MERGE_RNA_SEQ_METRICS                        } from '../../modules/local/mergeRnaSeqMetrics.nf'
 include { PLOT_ALIGNMENT_SUMMARY                       } from '../../modules/local/plotAlignmentSummary.nf'
-include { PICARD_COLLECTRNASEQMETRICS                  } from '../../modules/nf-core/picard/collectrnaseqmetrics/main'
 include { MERGE_CHIMERIC_READ_METRICS                  } from '../../modules/local/mergeChimericReadMetrics.nf'
 include { MERGE_FILTERED_READ_METRICS                  } from '../../modules/local/mergeFilteredReadMetrics.nf'
 include { CHECK_BARCODE_ACCEPTANCE_RATE                } from '../../modules/local/checkBarcodeAcceptanceRate.nf'
@@ -183,12 +182,6 @@ workflow align_locus_function_workflow {
         params.cellBarcodeTag
     )
     GATHER_READ_QUALITY_METRICS(alignedBams)
-    PICARD_COLLECTRNASEQMETRICS(
-        alignedBams,
-        referenceMetadataLocator.refFlat,
-        referenceMetadataLocator.referenceFasta,
-        referenceMetadataLocator.ribosomalIntervals
-    )
 
     // Merging of split-bam 20-transcript DGE stuff
     selectedCellsList = collectInOrder(SELECT_CELLS_BY_NUM_TRANSCRIPTS.out.selectedCells)
@@ -234,9 +227,10 @@ workflow align_locus_function_workflow {
         params.library,
         collectInOrder(GATHER_READ_QUALITY_METRICS.out.readQualityMetrics),
     )
+    // Note: Replaced the previous RNA-seq metrics collection with the merged RNA-seq metrics from the single-cell collector.
     MERGE_RNA_SEQ_METRICS(
         params.library,
-        collectInOrder(PICARD_COLLECTRNASEQMETRICS.out.metrics),
+        collectInOrder(SINGLE_CELL_RNA_SEQ_METRICS_COLLECTOR.out.rna_metrics),
     )
     PLOT_ALIGNMENT_SUMMARY(
         params.library,

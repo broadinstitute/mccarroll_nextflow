@@ -13,10 +13,13 @@ process SINGLE_CELL_RNA_SEQ_METRICS_COLLECTOR {
 
     output:
     tuple val(meta), path("${output_file}"), emit: metrics
+    tuple val(meta), path("${bulk_output_file}"), emit: rna_metrics
     tuple val("${task.process}"), val('SingleCellRnaSeqMetricsCollector'), eval("SingleCellRnaSeqMetricsCollector --version 2>&1 | sed -n 's/.*Version://p'"), topic: versions, emit: versions_SingleCellRnaSeqMetricsCollector
 
     script:
     output_file = "${meta.id}.fracIntronicExonicPerCell.txt.gz"
+    // All-reads (bulk) metrics in Picard RnaSeqMetrics format; replaces Picard CollectRnaSeqMetrics (Drop-seq PR #621).
+    bulk_output_file = "${meta.id}.rna_metrics"
     mtSequencesArgs = mtSequences.collect { seq -> "--MT_SEQUENCE ${seq}" }
     //  There is much sloppiness in GTF.  --VALIDATION_STRINGENCY SILENT causes problematic genes to be skipped.
     def javaMemMb = (task.memory.toMega() * 0.8) as int
@@ -28,6 +31,7 @@ process SINGLE_CELL_RNA_SEQ_METRICS_COLLECTOR {
         --INPUT ${inputBam} \
         --ANNOTATIONS_FILE ${gtf} \
         --OUTPUT ${output_file} \
+        --OUTPUT_BULK ${bulk_output_file} \
         --RIBOSOMAL_INTERVALS ${ribosomalIntervals} \
         --CELL_BARCODE_TAG ${cellBarcodeTag} \
         --CELL_BC_FILE ${selectedCells} \
