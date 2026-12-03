@@ -44,6 +44,7 @@ workflow tag_and_split_bam_workflow {
                 return [[id: library + "." + idx + ".raw", library: library, collectIndex: idx], [read1, read2]]
             }
         fastqChannel = channel.fromList(fastqTuples)
+        // Import FASTQ files into BAM using SAMTOOLS_IMPORT - replaces PICARD_FASTQTOSAM
         SAMTOOLS_IMPORT(fastqChannel)
         localRawBam = SAMTOOLS_IMPORT.out.bam
     }
