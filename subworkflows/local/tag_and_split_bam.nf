@@ -1,4 +1,4 @@
-include { PICARD_FASTQTOSAM                } from '../../modules/nf-core/picard/fastqtosam/main'
+include { SAMTOOLS_IMPORT                  } from '../../modules/nf-core/samtools/import/main'
 include { COUNT_BARCODE_SEQUENCES          } from '../../modules/local/countBarcodeSequences.nf'
 include { CORRECT_SCRNA_READ_PAIRS         } from '../../modules/local/correctScrnaReadPairs.nf'
 include { SPLIT_BAM_BY_CELL                } from '../../modules/local/splitBamByCell.nf'
@@ -44,8 +44,8 @@ workflow tag_and_split_bam_workflow {
                 return [[id: library + "." + idx + ".raw", library: library, collectIndex: idx], [read1, read2]]
             }
         fastqChannel = channel.fromList(fastqTuples)
-        PICARD_FASTQTOSAM(fastqChannel)
-        localRawBam = PICARD_FASTQTOSAM.out.bam
+        SAMTOOLS_IMPORT(fastqChannel)
+        localRawBam = SAMTOOLS_IMPORT.out.bam
     }
     else if (rawBam != null && rawBam.size() > 0) {
         workflowProperties.rawBam = rawBam
