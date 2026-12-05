@@ -1,7 +1,7 @@
 include { noMetaChannelHelper ; collectInOrder ; metaOnlyChannelHelper ; combineIntoTupleChannel ; getUserName } from '../../modules/local/workflowUtil.nf'
 include { loadNonAutosomes                        } from '../../modules/local/ReferenceMetadataLocator.nf'
-include { withExtension                           } from '../../modules/local/FileUtil.nf'
 
+include { PREFILTER_VCF                          } from '../../modules/local/prefilterVcf.nf'
 include { GATHER_DIGITAL_ALLELE_COUNTS            } from '../../modules/local/gatherDigitalAlleleCounts.nf'
 include { MERGE_GATHER_DIGITAL_ALLELE_FREQUENCIES } from '../../modules/local/mergeGatherDigitalAlleleFrequencies.nf'
 include { ASSIGN_CELLS_TO_SAMPLES                 } from '../../modules/local/assignCellsToSamples.nf'
@@ -38,17 +38,28 @@ workflow dropulation_workflow {
         dropulation_label: params.dropulation_label,
         stage: 'dropulation'
     ]
-    bcf = params.cloudVcf ?: params.vcf
+    // Input genotypes (VCF or uncompressed BCF); prefer the cloud copy when one is given.
+    donorVcf = params.cloudVcf ?: params.vcf
     nonAutosomes = loadNonAutosomes(referenceMetadataLocator.contigGroups)
     noChannelSelectedCells = noMetaChannelHelper(selectedCells).collect()
     meta = metaOnlyChannelHelper(selectedCells).map { m -> m + [dropulation_label: workflowProperties.dropulation_label] }
     functionalStrategy = params.metaGeneDgeFunctionalStrategy ?: params.dgeFunctionalStrategy
 
+    // Shrink the donor VCF/BCF once so that every GDAC and ACTS slice reads a much smaller file.
+    PREFILTER_VCF(
+        donorVcf,
+        referenceMetadataLocator.gtf,
+        params.donorFile,
+        params.locusFunction,
+        nonAutosomes,
+        params.library,
+    )
+
     GATHER_DIGITAL_ALLELE_COUNTS(
         bams,
         noChannelSelectedCells,
         params.donorFile,
-        params.vcf,
+        PREFILTER_VCF.out.vcf,
         params.locusFunction,
         params.strandStrategy,
         nonAutosomes,
@@ -58,8 +69,8 @@ workflow dropulation_workflow {
     digitalAlleleFrequencies = combineIntoTupleChannel(meta, MERGE_GATHER_DIGITAL_ALLELE_FREQUENCIES.out.digitalAlleleFrequencies)
     ASSIGN_CELLS_TO_SAMPLES(
         bams,
-        bcf,
-        withExtension(bcf, 'idx'),
+        PREFILTER_VCF.out.vcf,
+        PREFILTER_VCF.out.vcfIndex,
         noChannelSelectedCells,
         noMetaChannelHelper(cbrbCellFeatures).collect(),
         MERGE_GATHER_DIGITAL_ALLELE_FREQUENCIES.out.digitalAlleleFrequencies.collect(),
