@@ -301,6 +301,11 @@
       "default": false,
       "description": "Run STAR_ALIGN with a single thread (the previous behavior) instead of 12."
     },
+    "runBqsr": {
+      "type": "boolean",
+      "default": false,
+      "description": "Run GATK base quality score recalibration (needs a dbSNP VCF in the reference).  Default is off; modern sequencers don't need it."
+    },
     "forceTwoClusterSolution": {
       "type": "boolean"
     },
