@@ -303,8 +303,8 @@
     },
     "runBqsr": {
       "type": "boolean",
-      "default": false,
-      "description": "Run GATK base quality score recalibration (needs a dbSNP VCF in the reference).  Default is off; modern sequencers don't need it."
+      "default": true,
+      "description": "Run GATK base quality score recalibration. Needs a dbSNP VCF in the reference; skipped with a warning if there is none."
     },
     "forceTwoClusterSolution": {
       "type": "boolean"

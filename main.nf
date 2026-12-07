@@ -79,7 +79,7 @@ params {
     minimumTranscriptsPerCell: Integer = 20
     dgeMinReadMq: Integer = 10
     dgeFunctionalStrategy: String = 'DROPSEQ'
-    runBqsr: Boolean = false // base quality score recalibration; needs a dbSNP VCF in the reference
+    runBqsr: Boolean = true // base quality score recalibration; needs a dbSNP VCF in the reference
     sampleType: String = 'nuclei' // currently this does not affect the workflow but is reserved for future use
 
     // infrastructure parameters
