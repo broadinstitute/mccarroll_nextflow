@@ -14,6 +14,7 @@ process GATHER_DIGITAL_ALLELE_COUNTS {
     path bcf
     val locusFunction
     val strandStrategy
+    val functionalStrategy
     val nonAutosomes
     val readMq
 
@@ -36,6 +37,7 @@ process GATHER_DIGITAL_ALLELE_COUNTS {
           --ALLELE_FREQUENCY_OUTPUT ${output_file} \
           ${locusFunctionArgs} \
           --STRAND_STRATEGY ${strandStrategy} \
+          --FUNCTIONAL_STRATEGY ${functionalStrategy} \
           ${nonAutosomesString} \
           --SINGLE_VARIANT_READS false \
           --MULTI_GENES_PER_READ false \

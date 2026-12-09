@@ -62,6 +62,7 @@ workflow dropulation_workflow {
         PREFILTER_VCF.out.vcf,
         params.locusFunction,
         params.strandStrategy,
+        functionalStrategy,
         nonAutosomes,
         params.dgeMinReadMq,
     )
