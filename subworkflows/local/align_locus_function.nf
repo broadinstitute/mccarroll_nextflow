@@ -100,7 +100,11 @@ workflow align_locus_function_workflow {
         GATK4_MERGEBAMALIGNMENT.out.bam.map { meta, file -> tuple(meta + [id: meta.bamBase, referenceName: referenceMetadataLocator.referenceName], file) },
         referenceMetadataLocator.gtf
     )
-    doBQSR = referenceMetadataLocator.dbSnp != null &&referenceMetadataLocator.dbSnp.exists()
+    hasDbSnp = referenceMetadataLocator.dbSnp != null && referenceMetadataLocator.dbSnp.exists()
+    if (params.runBqsr && !hasDbSnp) {
+        log.warn "runBqsr is true but the reference has no dbSNP VCF; skipping BQSR"
+    }
+    doBQSR = params.runBqsr && hasDbSnp
     MARK_CHIMERIC_READS(
         TAG_READ_WITH_GENE_FUNCTION.out.taggedBam,
         params.strandStrategy,
@@ -270,6 +274,7 @@ workflow align_locus_function_workflow {
         dgeFunctionalStrategy: params.dgeFunctionalStrategy,
         minimumTranscriptsPerCell: params.minimumTranscriptsPerCell,
         molecularBarcodeTag: params.molecularBarcodeTag,
+        runBqsr: params.runBqsr,
         stage: 'alignment'
     ]
     WRITE_PROPERTIES(workflowProperties)
