@@ -31,6 +31,7 @@ process PREFILTER_VCF {
           --OUTPUT ${output_file} \
           --ANNOTATIONS_FILE ${annotationsFile} \
           --SAMPLE_FILE ${donorFile} \
+          --SLIM_RECORDS true \
           ${locusFunctionArgs} \
           ${nonAutosomesString} \
           --VALIDATION_STRINGENCY SILENT \
