@@ -20,6 +20,7 @@ process MERGE_UMI_READ_INTERVALS {
         -m ${javaMemMb}m \
         --INPUT ${perBamUMIReadIntervals.join(' --INPUT ')} \
         --OUTPUT ${output_file} \
+        --NUM_THREADS ${task.cpus} \
         ${task.ext.libdeflateArgs ?: ''}
     """
 }
