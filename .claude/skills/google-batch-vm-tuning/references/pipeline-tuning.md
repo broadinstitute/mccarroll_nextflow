@@ -38,6 +38,18 @@ Per module: compare its request with the VM the closure picks and ask for the fu
 (about 97.5% of nominal); keep the module's own fraction. Follow the repo's label rules: no new labels, base.config untouched, per-process
 `withName` blocks in conf/google/resources.config.
 
+## Rank by cost first; how to read the efficiency numbers
+Do not try to maximize CPU or memory efficiency. Billing is whole machine x duration, so spend goes where the machine-hours are. In vm_right_sizing run 1 (about $35 of
+n2 VM cost, CellBender excluded) the top 14 steps were 81% of cost and the 46 steps under 1% each together only 5%. A tiny, fast task with 5% CPU and 2% memory use costs cents:
+leave it on the smallest shape. Procedure: (1) `scripts/cost_by_process.py` sorted by cost; (2) look at the efficiency columns only for rows above about 1% of cost; (3) test the
+candidates (single-process harness, or one full run with the change marked EXPERIMENTAL in the tuning log).
+Reading the columns (Nextflow's own efficiency report compares with the REQUEST, which caps nothing; use the VM instead):
+- `cpu` = median average CPU use / the VM's vCPUs. Low can mean idle threads or a serial phase, and fewer CPUs may not fix a serial phase; scaling must be measured.
+- `rss` = peak RSS / the VM's RAM. A Java tool fills its heap (80% of the request), so high only means the heap was big; LOW is the trustworthy signal (e.g. GATK4_APPLYBQSR peaked at 0.5 GB on an 8 GB VM).
+- 100% is not reachable: shapes come in fixed steps (2, 4, 8, 16 CPUs at 1, 4 or 8 GB per CPU).
+- `idle` = dollars lost because the machine type is bigger than the request: that, not efficiency, is the direct cost of an ill-fitting request.
+- `%cpu` in the pipeline trace looked sane in run 1 (up to 912% on 16 CPUs for STAR_ALIGN); one single-task harness trace showed an implausible 1555% on 4 vCPUs.
+
 ## Machine type per task without the Batch jobs
 - Nextflow `trace.fields` cannot carry machineType, priceModel or cost (only requested cpus, memory, disk, queue, accelerator).
 - Seqera records them: `tw -o json runs view -w McCarrollLab/bican-um1_RNAseq -i <runId> task -t <taskId> --resources-requested`
@@ -54,7 +66,7 @@ Per module: compare its request with the VM the closure picks and ask for the fu
 - Ignore `%cpu` on Fusion tasks (reports ~1555% on 4 vCPUs).
 
 ## Candidate changes (ideas to re-evaluate after recomputing costs; as of 2026-12-09, may be stale)
-1. STAR_ALIGN: 16 CPUs / 64 GB for n2-standard-16 instead of n2-highmem-16 (4 more threads free); check peak RSS at 12 threads first.
+1. STAR_ALIGN: done (16 CPU / 64 GB, n2-standard-16, no faster than 12 threads: it uses about 8.5 cores either way, peak RSS 30 GiB). Next trial: 8 CPU / 64 GB (n2-highmem-8); see the tuning log's backlog.
 2. ASSIGN_CELLS_TO_SAMPLES, GATHER_DIGITAL_ALLELE_COUNTS, DETECT_DOUBLETS: 6 / 36 always lands on n2-highmem-8; use 4 / 32 (n2-highmem-4) if they use ~2 CPUs,
    or 8 / 64 with all 8 threads if they scale. 6 CPUs is wrong either way.
 3. CellBender: 96 GB (not 104) gets n1-highmem-16; a retry doubles to 192 GB, still under the `>= 208.GB` rule for 4 GPUs.

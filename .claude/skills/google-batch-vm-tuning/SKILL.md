@@ -7,7 +7,7 @@ description: Tune Google Batch cost for this pipeline. Whole-pipeline level - re
 
 Two complementary levels. **Whole pipeline**: read `references/pipeline-tuning.md` first (goal is cost per run, billing facts, how a request
 becomes an n2 machine, sizing rules, candidate changes, and `scripts/cost_by_process.py` to cost a full-run trace per process). It tells you
-which processes are worth tuning. **One process**: the harness below measures real machine shapes for that process with Fusion and the
+which processes are worth tuning (rank by cost first; efficiency percentages matter only for the expensive steps, see "Rank by cost first" there). **One process**: the harness below measures real machine shapes for that process with Fusion and the
 production disk, to confirm or reject a sizing change.
 
 Goal of the single-process test: for one process, run the same input on several machine shapes with the PRODUCTION scratch disk and compare `realtime`
