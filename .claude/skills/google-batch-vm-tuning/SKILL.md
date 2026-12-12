@@ -17,6 +17,9 @@ Files here: `harness/` (host_test.nf, host_test.config, run_host_test.sh), `scri
 The harness example is FGUMI_ZIPPER; to tune another process change the `include`, the inputs and the call in `host_test.nf`
 and the `withName` block in `host_test.config`. The module must exist on the checked-out branch.
 
+The repo's current settings and the reasons for them (machineType rule, retry codes, experimental settings, why each block is what it is) are in `conf/google/README.md`; keep
+conf/google/resources.config itself terse (settings and one-line labels) and put rationale in that README or the user's tuning log.
+
 Rules: dry-run first (`run_host_test.sh` without `--launch` is `-preview`); the user decides when to launch. Never delete the
 logs; delete only large outputs, and only after the logs are copied (below). Follow the repo's resource-label rules (do not
 touch base.config or add labels; lab tuning goes in conf/google/resources.config).
