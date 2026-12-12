@@ -24,6 +24,7 @@ process MERGE_CELLS_BY_NUM_TRANSCRIPTS {
         --INPUT ${selectedCells.join(' --INPUT ')} \
         --INPUT_METRICS ${selectedCellsMetrics.join(' --INPUT_METRICS ')} \
         --OUTPUT ${output_file} \
-        --METRICS ${output_metrics}
+        --METRICS ${output_metrics} \
+        ${task.ext.libdeflateArgs ?: ''}
     """
 }

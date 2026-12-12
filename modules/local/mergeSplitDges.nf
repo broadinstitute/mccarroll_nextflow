@@ -20,6 +20,7 @@ process MERGE_SPLIT_DGES {
         -m ${javaMemMb}m \
         --INPUT ${dges.join(' --INPUT ')} \
         --OUTPUT ${output_file} \
+      --NUM_THREADS ${task.cpus} \
       --OUTPUT_HEADER true \
       --HEADER_STRINGENCY NONE \
       ${task.ext.libdeflateArgs ?: ''}

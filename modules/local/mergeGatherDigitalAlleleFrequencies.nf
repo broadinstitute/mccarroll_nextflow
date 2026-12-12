@@ -19,6 +19,8 @@ process MERGE_GATHER_DIGITAL_ALLELE_FREQUENCIES {
     MergeGatherDigitalAlleleFrequencies \
           -m ${javaMemMb}m \
           --INPUT ${digitalAlleleCounts.join(' --INPUT ')} \
-          --OUTPUT ${output_file}
+          --OUTPUT ${output_file} \
+          --NUM_THREADS ${task.cpus} \
+          ${task.ext.libdeflateArgs ?: ''}
     """
 }

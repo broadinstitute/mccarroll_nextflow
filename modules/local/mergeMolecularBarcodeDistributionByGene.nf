@@ -19,6 +19,8 @@ process MERGE_MOLECULAR_BARCODE_DISTRIBUTION_BY_GENE {
         -m ${javaMemMb}m \
         --INPUT ${chimericTranscripts.join(' --INPUT ')} \
         --OUTPUT ${output_file} \
-        --COLUMN_FLEXIBILTY  true
+        --NUM_THREADS ${task.cpus} \
+        --COLUMN_FLEXIBILTY  true \
+        ${task.ext.libdeflateArgs ?: ''}
     """
 }
