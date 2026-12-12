@@ -1,7 +1,9 @@
 include { PREALIGNMENT_TAG_AND_TRIM                    } from '../../modules/local/preAlignmentTagAndTrim.nf'
 include { STAR_ALIGN                                   } from '../../modules/nf-core/star/align/main'
-include { PICARD_SORTSAM                               } from '../../modules/nf-core/picard/sortsam/main'
-include { GATK4_MERGEBAMALIGNMENT                      } from '../../modules/nf-core/gatk4/mergebamalignment/main'
+include { FGUMI_ZIPPER                                 } from '../../modules/local/fgumiZipper.nf'
+// Java alternative to FGUMI_ZIPPER (see #163): re-enable these two includes and the commented block below.
+// include { PICARD_SORTSAM                               } from '../../modules/nf-core/picard/sortsam/main'
+// include { GATK4_MERGEBAMALIGNMENT                      } from '../../modules/nf-core/gatk4/mergebamalignment/main'
 include { GATK4_BASERECALIBRATOR                       } from '../../modules/nf-core/gatk4/baserecalibrator/main'
 include { GATK4_GATHERBQSRREPORTS                      } from '../../modules/nf-core/gatk4/gatherbqsrreports/main'
 include { GATK4_APPLYBQSR                              } from '../../modules/nf-core/gatk4/applybqsr/main'
@@ -60,7 +62,7 @@ workflow align_locus_function_workflow {
         tuple(meta + [single_end: true], bam)
     }
     // Zamboni alignment workflow streams STAR output into SortSam, but I don't think this can be done using nf-core
-    // STAR_ALIGN.  Instead, I'll have STAR_ALIGN write BAM files to disk and then invoke SortSam.  STAR_ALIGN is
+    // STAR_ALIGN.  Instead, STAR_ALIGN writes BAM files to disk and FGUMI_ZIPPER sorts them.  STAR_ALIGN is
     // multi-threaded (see conf/modules.config), so its output is not in input order and the sort is required.
     // The STAR genome index directory is resolved from the STAR version pinned in
     // modules/nf-core/star/align/environment.yml (see getStarAlignVersion in ReferenceMetadataLocator.nf).
@@ -73,31 +75,44 @@ workflow align_locus_function_workflow {
         true // ignore junctions
     )
 
+    // FGUMI_ZIPPER sorts the STAR output and the pre-alignment BAM (queryname), merges them, and writes the result in
+    // coordinate order.  Join on bamBase and order by collectIndex, which is the integer after the last dot in the bamBase.
+    ch_aligned_bams = STAR_ALIGN.out.bam.map { meta, file -> tuple(meta.bamBase, file) }
+    ch_prealigned_bams = PREALIGNMENT_TAG_AND_TRIM.out.taggedAndTrimmedBams.map { meta, file -> tuple(meta.bamBase, file) }
+    ch_merge_input = ch_aligned_bams
+        .combine(ch_prealigned_bams, by: 0)
+        .map { bamBase, alignedBam, prealignedBam ->
+            tuple([id: bamBase + ".merged", bamBase: bamBase, collectIndex: bamBase.replaceFirst(/.*\./, '') as Integer], alignedBam, prealignedBam)
+        }
+
+    // fgumi zipper finds the sequence dictionary relative to the reference FASTA, so it is passed in to be localized.
+    FGUMI_ZIPPER(
+        ch_merge_input,
+        referenceMetadataLocator.referenceFasta,
+        referenceMetadataLocator.sequenceDictionary
+    )
+
+    /* Java alternative (PICARD_SORTSAM -> GATK4_MERGEBAMALIGNMENT); to use it, restore this block and the includes
+       and make TAG_READ_WITH_GENE_FUNCTION read GATK4_MERGEBAMALIGNMENT.out.bam.
     PICARD_SORTSAM(
         STAR_ALIGN.out.bam.map { meta, file -> tuple(meta + [id: meta.id + ".aligned_sorted"], file) },
         'queryname'
     )
-    // This magic is needed to make sure the right BAM files get merged together by GATK4_MERGEBAMALIGNMENT.  Join on bamBase
-    // and order by collectIndex, which is the integer after the last dot in the bamBase.
     ch_aligned_sorted_bams = PICARD_SORTSAM.out.bam.map { meta, file -> tuple(meta.bamBase, file) }
-    ch_prealigned_bams = PREALIGNMENT_TAG_AND_TRIM.out.taggedAndTrimmedBams.map { meta, file -> tuple(meta.bamBase, file) }
-    ch_merge_input = ch_aligned_sorted_bams
+    ch_merge_input_java = ch_aligned_sorted_bams
         .combine(ch_prealigned_bams, by: 0)
         .map { bamBase, alignedSortedBam, prealignedBam ->
             tuple([id: bamBase + ".merged", bamBase: bamBase, collectIndex: bamBase.replaceFirst(/.*\./, '') as Integer], alignedSortedBam, prealignedBam)
         }
-
-    // Although GATK4_MERGEBAMALIGNMENT process code doesn't use the sequence dictionary explicitly, it is found
-    // relative to the reference FASTA file and is required to be present in order for the process to run successfully.  
-    // Thus we need to pass it in as an argument so that it is localized into the execution environment.
     GATK4_MERGEBAMALIGNMENT(
-        ch_merge_input,
+        ch_merge_input_java,
         tuple([], referenceMetadataLocator.referenceFasta),
         tuple([], referenceMetadataLocator.sequenceDictionary)
     )
+    */
     // Stick the reference name into the metadata so that it can be used downstream for naming output subdirectory.
     TAG_READ_WITH_GENE_FUNCTION(
-        GATK4_MERGEBAMALIGNMENT.out.bam.map { meta, file -> tuple(meta + [id: meta.bamBase, referenceName: referenceMetadataLocator.referenceName], file) },
+        FGUMI_ZIPPER.out.bam.map { meta, file -> tuple(meta + [id: meta.bamBase, referenceName: referenceMetadataLocator.referenceName], file) },
         referenceMetadataLocator.gtf
     )
     hasDbSnp = referenceMetadataLocator.dbSnp != null && referenceMetadataLocator.dbSnp.exists()
