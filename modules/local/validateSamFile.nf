@@ -17,6 +17,7 @@ process VALIDATE_SAM_FILE {
     output_file = meta.id + ".validate_sam"
     """
     java -jar /usr/picard/picard.jar ValidateSamFile --INPUT '${inputBam}' \
-        --OUTPUT '${output_file}' --REFERENCE_SEQUENCE '${reference}'
+        --OUTPUT '${output_file}' --REFERENCE_SEQUENCE '${reference}' \
+        ${task.ext.args ?: ''}
     """
 }
