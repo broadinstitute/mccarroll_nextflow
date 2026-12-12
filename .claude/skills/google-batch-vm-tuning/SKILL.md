@@ -1,14 +1,19 @@
 ---
 name: google-batch-vm-tuning
-description: Empirically compare Google Batch machine shapes (n2-standard vs n2-highcpu vs n2-highmem, CPUs, memory) for ONE pipeline process, using a small replica of the production task, and report tool time, total time and whole-machine cost. Use when tuning VM sizes in conf/google/resources.config or investigating why a Batch task runs long after the tool ends.
+description: Tune Google Batch cost for this pipeline. Whole-pipeline level - recompute cost per process from a run trace, size cpus/memory requests to n2 machine shapes, pick candidate changes. Single-process level - empirically compare machine shapes (n2-standard vs n2-highcpu vs n2-highmem, CPUs, memory) with a small replica of the production task and report tool time, total time and whole-machine cost. Use when tuning VM sizes or resource requests in conf/google/resources.config, analysing pipeline cost, or investigating why a Batch task runs long after the tool ends.
 ---
 
 # Google Batch VM tuning (timing and cost only)
 
-Goal: for one process, run the same input on several machine shapes with the PRODUCTION scratch disk and compare `realtime`
+Two complementary levels. **Whole pipeline**: read `references/pipeline-tuning.md` first (goal is cost per run, billing facts, how a request
+becomes an n2 machine, sizing rules, candidate changes, and `scripts/cost_by_process.py` to cost a full-run trace per process). It tells you
+which processes are worth tuning. **One process**: the harness below measures real machine shapes for that process with Fusion and the
+production disk, to confirm or reject a sizing change.
+
+Goal of the single-process test: for one process, run the same input on several machine shapes with the PRODUCTION scratch disk and compare `realtime`
 (tool time), `duration` (total, what Batch bills) and whole-machine cost. Output correctness is not checked.
 
-Files here: `harness/` (host_test.nf, host_test.config, run_host_test.sh), `scripts/summarize_trace.py`.
+Files here: `harness/` (host_test.nf, host_test.config, run_host_test.sh), `scripts/summarize_trace.py` (per-task), `scripts/cost_by_process.py` (whole run), `references/pipeline-tuning.md`.
 The harness example is FGUMI_ZIPPER; to tune another process change the `include`, the inputs and the call in `host_test.nf`
 and the `withName` block in `host_test.config`. The module must exist on the checked-out branch.
 
@@ -57,7 +62,7 @@ cache also share this disk. So: ALWAYS test with the production disk, or the tim
    loop: it matches its own command line and never exits. Launch with `NXF_ANSI_LOG=false nohup caffeinate -i ./run_host_test.sh --launch ... > run.log 2>&1 < /dev/null &`.
 7. **Summarize.** `python3 -I scripts/summarize_trace.py trace.txt` prints machine, disk, tool time, total, gap and cost per task.
    Cost is whole machine x `duration` at us-central1 on-demand prices: n2 core $0.03161/h, RAM $0.00424/GiB-h, balanced PD
-   $0.10/GiB-month, external IP $0.005/VM-hour (these reproduced a bill within 1%, see ~/pipeline_cost_analysis.md if present; re-check
+   $0.10/GiB-month, external IP $0.005/VM-hour (these reproduced a bill within 1%, see references/pipeline-tuning.md; re-check
    against the current price list before relying on them). Do not use Seqera's per-task cost: it prices requested CPUs x realtime and
    comes out about 35% low. Optimize cost, not speed: doubling CPUs must about halve the runtime to pay off.
 8. **Split start / tool / end gap (optional)** from Cloud Logging (below). `duration - realtime` = start gap (about 1.5-2 min of VM
@@ -65,6 +70,21 @@ cache also share this disk. So: ALWAYS test with the production disk, or the tim
 9. **Preserve the logs, then free the outputs.** Copy per task, into a folder you keep: `.command.sh .command.log .command.err .command.trace
    .exitcode .fusion.log .fusion.symlinks .fusion/trace.json .fusion/metrics.jsonl.gz`, the Batch job JSON, the trace and Cloud Logging
    exports. Then delete only the big output files (BAM etc.) from the work dir; leave the logs there.
+
+## Comparing two full runs (what changed per step, and was it waiting?)
+
+Use this after a full pipeline run to see which steps got slower or faster between two configurations, and whether the extra time is the tool, waiting for a VM, or Fusion upload.
+1. Get every `pipeline_info/execution_trace_*.txt` of each run (a resumed run has several; CACHED rows repeat earlier tasks and are fine).
+2. `python3 -I scripts/job_timeline.py TRACE [TRACE2 ...] --out RUN_tasks.tsv --cache job_cache_RUN` (one read-only `gcloud batch jobs describe` per task, cached; run it soon after the
+   run ends, because Batch eventually removes jobs and Cloud Logging keeps 30 days). It gives machine, disk, duration, realtime and, from the Batch status events, `queue`
+   (job created -> SCHEDULED: waiting for capacity) and `provision` (SCHEDULED -> RUNNING: VM boot, normally 1-2 min).
+3. `python3 -I scripts/compare_runs.py BASE_tasks.tsv NEW_tasks.tsv --labels base new [--group 'LABEL=PROC1+PROC2']` sorts steps by the change in total task hours and splits the change in the
+   median task into tool time, VM wait and other (Fusion upload etc.). Use `--group` when a module was replaced between runs (e.g. PICARD_SORTSAM + GATK4_MERGEBAMALIGNMENT vs FGUMI_ZIPPER).
+4. Read it: a big `d tool` with ~0 `d wait` is a genuinely slower step (usually fewer CPUs; check the machine columns); a big `d wait` or `max q` is waiting for a VM (so far only GPU CellBender);
+   compare MEDIANS per step; judge a CPU change by cost, not speed (see references/pipeline-tuning.md).
+5. Record the result in the user's tuning log (`~/vm_tuning_results.md`) and keep the `*_tasks.tsv` and traces in `~/vm_tuning_data/<run>/`.
+Caveats that make comparisons misleading: software changes between runs (rebuilt docker images), different input files (VCF vs BCF), failed-then-retried tasks (FAILED row followed by a COMPLETED row of the same name),
+and Batch jobs that no longer exist (machine type shows blank).
 
 ## Where the logs are
 
