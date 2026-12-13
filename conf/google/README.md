@@ -32,23 +32,26 @@ These are trials, not recommendations. Keep or revert each according to the resu
   `MERGE_GATHER_DIGITAL_ALLELE_FREQUENCIES`, `MERGE_UMI_READ_INTERVALS` (rewritten as streaming, threaded merges: Drop-seq #636 and #637,
   dropseqrna #2925, whose PRs recommend about 2 CPUs / 2 GB and say a 1 GB heap works; the modules pass `--NUM_THREADS`), and `GATK4_APPLYBQSR` (peak RSS 0.5 GB
   on an 8 GB VM in run 1, 11% of run cost). A 2 GB VM is tight for a 1.6 GB heap, so some retries are expected; a retry at 4 GB lands on an n2-standard-2.
-- **4 CPUs to measure thread scaling:** `CORRECT_SCRNA_READ_PAIRS`, `CREATE_META_GENE_BAM`, `DIGITAL_EXPRESSION`, `DISCOVER_META_GENES`, `GATHER_UMI_READ_INTERVALS`,
-  `MARK_CHIMERIC_READS`, `SAMTOOLS_IMPORT` (8 GB) and `SINGLE_CELL_RNA_SEQ_METRICS_COLLECTOR`, `TAG_READ_WITH_GENE_FUNCTION` (16 GB). All ran on 2 CPUs in run 1
-  with the same memory, so CPU count is the only variable. An n2-standard-4 costs about 1.8x (8 GB steps) or 1.4x (16 GB steps) the run 1 VM per hour, so 4 CPUs
-  pay only if the task time falls by more than that. Revert to 2 CPUs where they do not. `SAMTOOLS_IMPORT` is expected not to pay (a local benchmark found
-  2 threads fastest; see issue #147).
+- **4 CPUs, measured in run 2 (vs 2 CPUs in run 1, same memory).** An n2-standard-4 costs about 1.8x (8 GB steps) or 1.4x (16 GB steps) the 2-CPU VM per hour, so 4 CPUs
+  pay only if the task time falls by more than that. Kept: `SINGLE_CELL_RNA_SEQ_METRICS_COLLECTOR` (38 -> 24 min) and `TAG_READ_WITH_GENE_FUNCTION` (59 -> 38 min), both 16 GB,
+  cheaper per task; `SAMTOOLS_IMPORT` (29 -> 17 min, 8 GB, +11% cost; kept because it is rate-limiting). Kept for now while their code is optimized, all on the critical
+  path: `MARK_CHIMERIC_READS` (79 -> 52 min, +22%), `DISCOVER_META_GENES` and `CREATE_META_GENE_BAM` (25 -> 17-18 min, +28%). Reverted to 2 CPUs (no speedup or off the
+  critical path): `CORRECT_SCRNA_READ_PAIRS` (51 -> 50 min), `DIGITAL_EXPRESSION` (21 -> 21 min), `GATHER_UMI_READ_INTERVALS` (27 -> 20 min, 90 min of slack).
 - `GATK4_MERGEBAMALIGNMENT`, `PICARD_SORTSAM`, `SELECT_CELLS_BY_NUM_TRANSCRIPTS`: 8 GB heap sizing still to be verified (the Java heap fills whatever it is given, so
   peak RSS does not show the need). A task that runs out is killed and retried at 16 GB. The first two are kept for switching back from `FGUMI_ZIPPER`.
 
 ## Why the other settings are what they are
 
-- **`ASSIGN_CELLS_TO_SAMPLES` 8 CPUs, `SPLIT_BAM_BY_CELL` 8 CPUs, `PREALIGNMENT_TAG_AND_TRIM` 8 CPUs:** with 4 CPUs they ran 1.33x, 1.84x and 1.5x slower in run 1
-  for no cost saving. `SPLIT_BAM_BY_CELL` needs 16 GB for most data sets (`--NUM_THREADS` is the CPU count) and replaces the size-based formula in `modules.config`.
+- **`SPLIT_BAM_BY_CELL` 8 CPUs, `PREALIGNMENT_TAG_AND_TRIM` 8 CPUs:** with 4 CPUs they ran 1.84x and 1.5x slower in run 1
+  for no cost saving. `SPLIT_BAM_BY_CELL` needs 16 GB for most data sets (`--NUM_THREADS` is the CPU count) and replaces the size-based formula in `modules.config`. Cloud replicas (run 2 follow-up) showed 4/4, 2/6 and 8/8 reader/writer threads finish in 101, 107 and 101 min, so the default `--NUM_THREADS 8` (4 readers, 4 writers) is validated; the calling thread is the limit.
   `PREALIGNMENT_TAG_AND_TRIM` sizes its own memory in the module (about 29 GB, mostly a 20 GB reserve for its four piped programs; the whole task peaked at 7.5 GiB);
   with 8 CPUs that selects n2-standard-8.
+- **`ASSIGN_CELLS_TO_SAMPLES` 4 CPU / 16 GB (n2-standard-4):** cores used stay near 2.2 of 4 (2.7 of 8 on 8 CPUs), so the step is not CPU-bound. Replicas of one shard: 8 CPUs 42.9 min, 4 CPUs 56.3 min,
+  4 CPUs with `--NUM_THREADS 8` 53.5 min; the 4-CPU step costs about 31% less (about $1.1 per run) and adds about 13 min to a step with about 5 min of slack. Further speedup needs code work (single VCF writer, unthreaded computation).
 - **`DETECT_DOUBLETS`, `GATHER_DIGITAL_ALLELE_COUNTS` 4 CPUs:** 8 CPUs would cost 65-80% more per task for 4-7 minutes saved.
-- **`STAR_ALIGN` 16 CPU / 64 GB (n2-standard-16):** peak RSS about 30 GiB, and it uses about 8.5 cores at 12 or 16 threads, so the extra threads add nothing; the saving
-  over the old 12 CPU / 72 GB request (n2-highmem-16) is the cheaper machine. A later trial: 8 CPU / 64 GB (n2-highmem-8). `conf/star_single_thread.config` is
+- **`STAR_ALIGN` 8 CPU / 32 GB (n2-standard-8), retry on n2-highmem-8 / 64 GB:** peak RSS about 29-30 GiB, and STAR plateaus near 8.5 cores, so 16 CPUs add nothing but cost. Replicas
+  of one shard (same disk and inputs): 16 CPU 18.3 min, 8 CPU / 32 GB 28.0 min, 8 CPU / 64 GB 27.3 min; the 8 CPU / 32 GB step costs about 24% less (about $0.7 per run) and adds about 10 min to a
+  critical-path step. The 32 GB request leaves little headroom, so an out-of-memory failure retries with 64 GB (memory scales with attempt). `conf/star_single_thread.config` is
   included after this file, so `--forceStarSingleThread` still wins.
 - **`PREFILTER_VCF` 8 CPU / 8 GB (n2-highcpu-8):** little memory (peak 3.3 GiB reading the BCF) but many threads (`--NUM_THREADS` is the CPU count).
 - **`CALL_STAMPS_SVM_NUCLEI` 36 GB:** peaked at 29.4 GiB, too close to the 31 GiB of an n2-highmem-4, so it asks for an n2-highmem-8.
