@@ -64,6 +64,8 @@ process CORRECT_SCRNA_READ_PAIRS {
         --TAG_BOTH_READS ${tagBothReads} \
         --METRICS '${metrics_file}' \
         --NUM_THREADS ${task.cpus} \
+        --COMPRESSION_LEVEL ${task.ext.compressionLevel ?: 0} \
+        --WRITER_THREADS ${task.ext.writerThreads ?: 1} \
         ${task.ext.libdeflateArgs ?: ''}
     """
 }

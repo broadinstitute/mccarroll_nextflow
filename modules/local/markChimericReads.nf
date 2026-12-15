@@ -41,7 +41,8 @@ process MARK_CHIMERIC_READS {
           --OUTPUT_REPORT ${output_chimeric_transcripts} \
           --STRAND_STRATEGY ${strandStrategy} \
           ${locusFunctionArgs} \
-          --COMPRESSION_LEVEL 0 \
+          --COMPRESSION_LEVEL ${task.ext.compressionLevel ?: 0} \
+          --WRITER_THREADS ${task.ext.writerThreads ?: 1} \
           --CREATE_INDEX ${createIndex} \
           --VALIDATION_STRINGENCY SILENT \
           --NUM_THREADS ${task.cpus} \

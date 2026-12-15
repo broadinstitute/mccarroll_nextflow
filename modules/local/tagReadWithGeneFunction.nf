@@ -21,7 +21,8 @@ process TAG_READ_WITH_GENE_FUNCTION {
           --I ${inputBam} \
           --O ${output_file} \
           --ANNOTATIONS_FILE ${gtf} \
-          --COMPRESSION_LEVEL 0 \
+          --COMPRESSION_LEVEL ${task.ext.compressionLevel ?: 0} \
+          --WRITER_THREADS ${task.ext.writerThreads ?: 1} \
           --VALIDATION_STRINGENCY SILENT \
           --NUM_THREADS ${task.cpus} \
           ${task.ext.libdeflateArgs ?: ''}

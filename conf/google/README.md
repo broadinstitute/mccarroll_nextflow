@@ -40,6 +40,16 @@ These are trials, not recommendations. Keep or revert each according to the resu
 - `GATK4_MERGEBAMALIGNMENT`, `PICARD_SORTSAM`, `SELECT_CELLS_BY_NUM_TRANSCRIPTS`: 8 GB heap sizing still to be verified (the Java heap fills whatever it is given, so
   peak RSS does not show the need). A task that runs out is killed and retried at 16 GB. The first two are kept for switching back from `FGUMI_ZIPPER`.
 
+## Level-2 BAMs with parallel writers (run 4 baseline)
+
+Drop-seq #640 added `--WRITER_THREADS` (parallel BAM compression). With 4 writer threads, level 2 takes about the same wall time as level 0 and the BAM is about 8x
+smaller (MarkChimericReads benchmark in the PR). `conf/google.config` sets `bamCompressionLevel = 2` (default 0 elsewhere) and `resources.config` sets
+`ext.writerThreads = 4` for the five steps that write a BAM: `PREALIGNMENT_TAG_AND_TRIM` (only PolyATrimmer, the last program of the pipe; the piped programs stay at level 0),
+`CORRECT_SCRNA_READ_PAIRS`, `TAG_READ_WITH_GENE_FUNCTION`, `MARK_CHIMERIC_READS`, `CREATE_META_GENE_BAM`. `GATK4_APPLYBQSR` already writes level 2 through the gatk wrapper.
+To give the writers CPUs, `CORRECT_SCRNA_READ_PAIRS` (was 2 CPU / 8 GB) and `MARK_CHIMERIC_READS` / `CREATE_META_GENE_BAM` (were 4 CPU / 8 GB) moved to n2-standard-4.
+`MARK_CHIMERIC_READS` with `--CREATE_INDEX true` (runBqsr false) falls back to the single-threaded writer. This run is the baseline; per-step tuning follows. Requires a
+`drop-seq_java` image that includes #640.
+
 ## Why the other settings are what they are
 
 - **`SPLIT_BAM_BY_CELL` 8 CPUs, `PREALIGNMENT_TAG_AND_TRIM` 8 CPUs:** with 4 CPUs they ran 1.84x and 1.5x slower in run 1
