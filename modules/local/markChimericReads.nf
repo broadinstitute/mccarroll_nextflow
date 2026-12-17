@@ -42,7 +42,6 @@ process MARK_CHIMERIC_READS {
           --STRAND_STRATEGY ${strandStrategy} \
           ${locusFunctionArgs} \
           --COMPRESSION_LEVEL ${task.ext.compressionLevel ?: 0} \
-          --WRITER_THREADS ${task.ext.writerThreads ?: 1} \
           --CREATE_INDEX ${createIndex} \
           --VALIDATION_STRINGENCY SILENT \
           --NUM_THREADS ${task.cpus} \
