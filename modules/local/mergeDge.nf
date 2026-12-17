@@ -22,6 +22,7 @@ process MERGE_DGE {
         --HEADER_STRINGENCY LENIENT \
         --OUTPUT_HEADER true \
         --INTEGER_FORMAT true \
+        --NUM_THREADS ${task.cpus} \
         ${task.ext.libdeflateArgs ?: ''}
     """
 }

@@ -27,6 +27,7 @@ process MAKE_SPARSE_DGE {
         --OUTPUT_HEADER false \
         --OUTPUT_FEATURES ${features} \
         --OUTPUT_CELLS ${barcodes} \
+        --NUM_THREADS ${task.cpus} \
         ${task.ext.libdeflateArgs ?: ''}
     """
 }

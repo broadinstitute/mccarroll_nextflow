@@ -34,6 +34,7 @@ process DETECT_DOUBLETS {
         --SINGLE_DONOR_LIKELIHOOD_FILE ${donorAssignments} \
         --SAMPLE_FILE ${donorFile} \
         --OUTPUT ${output_file} \
+        --NUM_THREADS ${task.cpus} \
         --FORCED_RATIO 0.8 \
         ${locusFunctionArgs} \
         --STRAND_STRATEGY ${strandStrategy} \
