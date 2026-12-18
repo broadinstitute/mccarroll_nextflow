@@ -75,7 +75,7 @@ To give the writers CPUs, `CORRECT_SCRNA_READ_PAIRS` (was 2 CPU / 8 GB) and `MAR
 ## Processes not in a block
 
 - `CELLBENDER_REMOVEBACKGROUND`: `conf/google/cellbender.config` (n1 + T4).
-- `COUNT_BARCODE_SEQUENCES`: 2 CPUs from `process_low`; memory sized from the allow list in `conf/modules.config`.
+- **`COUNT_BARCODE_SEQUENCES` 16 CPU / 16 GB (n2-highcpu-16):** the tool reads each input BAM whole on its own thread, so the module passes `--NUM_THREADS` = min(CPUs, number of inputs) (8 here). Peak memory 3.6 GiB. Test 12 (8 level-2 BAMs): n2-highmem-2 baseline 92 min / $0.23; n2-highcpu-8 24 min / $0.12; n2-highcpu-16 17 min / $0.17. The 16-CPU shape was chosen because the step is on the critical path (1.41x faster than 8 CPUs for +38% cost); the 8 counting threads leave Fusion and the JVM room on 16 vCPUs.
 - `CHECK_BARCODE_ACCEPTANCE_RATE`, `SEND_EMAIL`, `WRITE_PROPERTIES`: local executor, so they run in the Nextflow head node (7.8 GB available), not on a VM.
   Never give them more memory than the head node has (a block with 8 GB failed the first run launch).
 - `PICARD_FASTQTOSAM`, `PICARD_COLLECTRNASEQMETRICS`: not used by any workflow.
