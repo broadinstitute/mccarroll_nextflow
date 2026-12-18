@@ -13,7 +13,7 @@ process MERGE_DGE {
 
     script:
     output_file = "${output_prefix}.digital_expression.txt.gz"
-    def javaMemMb = (task.memory.toMega() * 0.8) as int
+    def javaMemMb = (task.memory.toMega() * (task.ext.heapFraction ?: 0.8)) as int
     """
     MergeDge \
         -m ${javaMemMb}m \

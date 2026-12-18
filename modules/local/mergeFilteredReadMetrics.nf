@@ -13,7 +13,7 @@ process MERGE_FILTERED_READ_METRICS {
 
     script:
     output_file = "${library}.FilteredReadMetrics.txt"
-    def javaMemMb = (task.memory.toMega() * 0.8) as int
+    def javaMemMb = (task.memory.toMega() * (task.ext.heapFraction ?: 0.8)) as int
     """
     MergeFilteredReadMetrics \
         -m ${javaMemMb}m \

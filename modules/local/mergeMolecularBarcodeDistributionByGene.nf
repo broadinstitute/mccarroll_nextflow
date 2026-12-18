@@ -13,7 +13,7 @@ process MERGE_MOLECULAR_BARCODE_DISTRIBUTION_BY_GENE {
 
     script:
     output_file = library + ".chimeric_transcripts.txt.gz"
-    def javaMemMb = (task.memory.toMega() * 0.8) as int
+    def javaMemMb = (task.memory.toMega() * (task.ext.heapFraction ?: 0.8)) as int
     """
     MergeMolecularBarcodeDistributionByGene \
         -m ${javaMemMb}m \

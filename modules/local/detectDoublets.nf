@@ -25,7 +25,7 @@ process DETECT_DOUBLETS {
     output_file = "${meta.id}.doublets.txt"
     locusFunctionArgs = locusFunctionClpArguments(locusFunction)
     nonAutosomesString = nonAutosomes ? nonAutosomes.collect { seq -> "--IGNORED_CHROMOSOMES ${seq}" }.join(' ') : ''
-    def javaMemMb = (task.memory.toMega() * 0.8) as int
+    def javaMemMb = (task.memory.toMega() * (task.ext.heapFraction ?: 0.8)) as int
    """
     DetectDoublets -m ${javaMemMb}m \
         --INPUT_BAM ${inputBam} \

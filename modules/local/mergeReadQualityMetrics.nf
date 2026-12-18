@@ -13,7 +13,7 @@ process MERGE_READ_QUALITY_METRICS {
 
     script:
     output_file = "${library}.ReadQualityMetrics.txt"
-    def javaMemMb = (task.memory.toMega() * 0.8) as int
+    def javaMemMb = (task.memory.toMega() * (task.ext.heapFraction ?: 0.8)) as int
     """
     MergeReadQualityMetrics \
         -m ${javaMemMb}m \

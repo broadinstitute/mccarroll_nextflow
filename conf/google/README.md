@@ -13,7 +13,7 @@ GB <= 4 x CPUs, otherwise `highmem` (8 GB/vCPU). Examples: 4 CPU / 16 GB is n2-s
 Set `MCCARROLL_NXF_MACHINE_FAMILY=e2` to run everything on E2 (benchmarking). The request only selects the VM; there is no per-task memory cap. The disk
 setting is deliberately not touched (the Seqera compute environment sets a 100 GB pd-balanced scratch disk, and `/tmp` is that disk).
 
-CPUs are not scaled by retries: a retry raises memory only. Java programs use 80% of the request as their heap.
+CPUs are not scaled by retries: a retry raises memory only. Java programs use `ext.heapFraction` (default 0.8, set in `resources.config`; override per program with `withName`) of the request as their heap.
 
 ## Retries
 

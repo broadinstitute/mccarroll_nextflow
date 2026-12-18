@@ -17,7 +17,7 @@ process MERGE_CELLS_BY_NUM_TRANSCRIPTS {
     script:
     output_file = "${library}.size_selected_cells.txt.gz"
     output_metrics = "${library}.SelectCellsByNumTranscripts_metrics"
-    def javaMemMb = (task.memory.toMega() * 0.8) as int
+    def javaMemMb = (task.memory.toMega() * (task.ext.heapFraction ?: 0.8)) as int
     """
     MergeCellsByNumTranscripts \
         -m ${javaMemMb}m \
