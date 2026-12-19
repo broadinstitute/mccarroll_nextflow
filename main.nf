@@ -21,7 +21,8 @@ include { standard_analysis_workflow               } from './subworkflows/local/
 include { dropulation_workflow                     } from './subworkflows/local/dropulation.nf'
 include { MMC_fromSpecifiedMarkers_workflow } from './subworkflows/local/MMC_fromSpecifiedMarkers.nf'
 include { buildReferenceMetadataLocator; resolveReference; shouldRunBqsr } from './modules/local/ReferenceMetadataLocator.nf'
-include { buildRestartInputPaths                   } from './modules/local/WorkflowPathUtil.nf'
+include { bqsr_workflow                            } from './subworkflows/local/bqsr.nf'
+include { buildRestartInputPaths ; readPreBqsrManifest ; missingPreBqsrBams } from './modules/local/WorkflowPathUtil.nf'
 include { PIPELINE_INITIALISATION                  } from './subworkflows/local/utils_nfcore_nextflow_pipeline'
 include { PIPELINE_COMPLETION                      } from './subworkflows/local/utils_nfcore_nextflow_pipeline'
 include { alignmentDir ; cbrbDir ; cellSelectionDir ; standardAnalysisDir ; dropulationDir ; mmcDir } from './modules/local/DirectoryUtil.nf'
@@ -183,10 +184,14 @@ workflow {
             params.beadStructure,
             referenceMetadataLocator,
         )
+        // alignedBam is the MARK_CHIMERIC_READS BAM.  Everything except donor assignment reads it, so nothing else waits
+        // for BQSR.  donorAssignmentBam is the BAM for donor assignment (the only consumer of base qualities) and the BAM
+        // that is published: the BQSR BAM if BQSR runs, otherwise alignedBam.
         alignedBam = align_locus_function_workflow.out.alignedBam
-        alignedBai = align_locus_function_workflow.out.alignedBai
-        alignedBqsrBam = align_locus_function_workflow.out.alignedBqsrBam
-        alignedBqsrBai = align_locus_function_workflow.out.alignedBqsrBai
+        def runBqsrStep = shouldRunBqsr(params.runBqsr, referenceMetadataLocator)
+        donorAssignmentBam = runBqsrStep ? align_locus_function_workflow.out.alignedBqsrBam : alignedBam
+        donorAssignmentBai = runBqsrStep ? align_locus_function_workflow.out.alignedBqsrBai : align_locus_function_workflow.out.alignedBai
+        preBqsrManifest = align_locus_function_workflow.out.preBqsrManifest
         sizeSelectedCells = align_locus_function_workflow.out.sizeSelectedCells
         sizeSelectedCellsMetrics = align_locus_function_workflow.out.sizeSelectedCellsMetrics
         dgeSummary = align_locus_function_workflow.out.dgeSummary
@@ -205,8 +210,8 @@ workflow {
         alignmentProperties = align_locus_function_workflow.out.properties
         allowListMetrics = align_locus_function_workflow.out.allowListMetrics
     } else {
-        alignedBai = channel.empty()
-        alignedBqsrBai = channel.empty()
+        donorAssignmentBai = channel.empty()
+        preBqsrManifest = channel.empty()
         sizeSelectedCells = channel.empty()
         sizeSelectedCellsMetrics = channel.empty()
         chimericReadMetrics = channel.empty()
@@ -217,7 +222,7 @@ workflow {
         allowListMetrics = channel.empty()
         if (stoppingBefore('alignment', stopAt)) {
             alignedBam = channel.empty()
-            alignedBqsrBam = channel.empty()
+            donorAssignmentBam = channel.empty()
             dgeSummary = channel.empty()
             chimericTranscripts = channel.empty()
             readsPerCell = channel.empty()
@@ -228,9 +233,53 @@ workflow {
             cellFeatures = channel.empty()
             readQualityMetrics = channel.empty()
         } else {
-            alignedBam = restartAlignedBamChannel(restartInputs.alignedBamPattern, referenceName)
-            // only the published BAM is available on restart
-            alignedBqsrBam = alignedBam
+            // Find the aligned BAMs of the earlier run.  When BQSR runs, the BQSR BAM is the only BAM that is published
+            // (BAMs are too big to publish two per shard), and it arrives hours after the other alignment outputs,
+            // because nothing but donor assignment waits for it.  So the earlier run may have stopped with some or all
+            // BQSR BAMs missing from the output directory.  The goals here are that a restart at any stage works anyway,
+            // without the user having to recover BQSR, and that the output directory ends up with one BQSR BAM per shard.
+            //
+            // The alignment stage publishes a manifest that says where each shard's pre-BQSR BAMs are in the work
+            // directory.  A shard whose BQSR BAM is published uses it.  A shard without one is pending: this run
+            // finishes BQSR for it in the background and publishes the result, and until then the stages that do not
+            // read base qualities use its pre-BQSR BAM.  Donor assignment waits for the BQSR BAMs.
+            //
+            // Fallbacks: if shards are pending but the work directory has been cleaned up, the BAMs no longer exist
+            // anywhere and the run stops with a message to restart at alignment.  If there is no manifest (BQSR was
+            // off, or the library was aligned before the manifest existed), the published BAMs are taken as they are.
+            def preBqsrManifestFile = file(restartInputs.preBqsrManifest)
+            if (preBqsrManifestFile.exists()) {
+                def shards = readPreBqsrManifest(preBqsrManifestFile, restartInputs.alignmentDir)
+                def pendingShards = shards.findAll { shard -> shard.pending }
+                def publishedBqsrBam = shardBamChannel(shards.findAll { shard -> !shard.pending }, 'publishedBam', referenceName)
+                if (pendingShards.isEmpty()) {
+                    alignedBam = publishedBqsrBam
+                    donorAssignmentBam = publishedBqsrBam
+                } else {
+                    def missingBams = missingPreBqsrBams(shards)
+                    if (!missingBams.isEmpty()) {
+                        error("BQSR did not finish for ${pendingShards.size()} of ${shards.size()} BAMs of ${params.library}, and it cannot be " +
+                            "finished now: ${missingBams.size()} of the BAMs it reads are no longer in the work directory " +
+                            "(e.g. ${missingBams[0]}; see ${restartInputs.preBqsrManifest}).  Run again with --start_at alignment.")
+                    }
+                    log.info "BQSR did not finish for ${pendingShards.size()} of ${shards.size()} BAMs of ${params.library}; finishing it in this run."
+                    // Finish BQSR from the pre-BQSR BAMs in the work directory and publish the result.  Meanwhile the
+                    // stages that do not read base qualities use the pre-BQSR BAM of the pending shards.
+                    def pendingBam = shardBamChannel(pendingShards, 'chimericMarkedBam', referenceName)
+                    bqsr_workflow(
+                        shardBamChannel(shards, 'geneFunctionBam', referenceName),
+                        pendingBam,
+                        referenceMetadataLocator,
+                    )
+                    alignedBam = publishedBqsrBam.mix(pendingBam)
+                    donorAssignmentBam = publishedBqsrBam.mix(bqsr_workflow.out.bam)
+                    donorAssignmentBai = bqsr_workflow.out.bai
+                }
+            } else {
+                // BQSR was off, or the library was aligned before the manifest existed: the published BAMs are final.
+                alignedBam = restartAlignedBamChannel(restartInputs.alignedBamPattern, referenceName)
+                donorAssignmentBam = alignedBam
+            }
             dgeSummary = restartTupleChannel(restartInputs.dgeSummary, finalMeta)
             chimericTranscripts = restartTupleChannel(restartInputs.chimericTranscripts, finalMeta)
             readsPerCell = restartTupleChannel(restartInputs.readsPerCell, finalMeta)
@@ -242,12 +291,6 @@ workflow {
             readQualityMetrics = restartTupleChannel(restartInputs.readQualityMetrics, finalMeta)
         }
     }
-    // The single place that picks the BAM for donor assignment (the only consumer of base qualities) and the BAM that is
-    // published: the BQSR BAM if BQSR ran, otherwise the chimeric-marked BAM.  Everything else reads alignedBam, which
-    // is the pre-BQSR BAM, so it does not wait for BQSR.
-    def runBqsrStep = shouldRunBqsr(params.runBqsr, referenceMetadataLocator)
-    donorAssignmentBam = runBqsrStep ? alignedBqsrBam : alignedBam
-    donorAssignmentBai = runBqsrStep ? alignedBqsrBai : alignedBai
     if (shouldRunStage(startAt, stopAt,'cbrb')) {
         cbrb_workflow(
             sparseDgeMatrix,
@@ -493,6 +536,7 @@ workflow {
     // aligned BAM outputs
     alignedBam                      = donorAssignmentBam
     alignedBai                      = donorAssignmentBai
+    preBqsrManifest                 = preBqsrManifest
     sizeSelectedCells               = sizeSelectedCells
     sizeSelectedCellsMetrics        = sizeSelectedCellsMetrics
     dgeSummary                      = dgeSummary
@@ -607,6 +651,9 @@ output {
     alignedBai {
         // if bai is named <prefix>.chimeric_marked.bam.bai, save it as <prefix>.bam.bai
         path { x -> x[1] >> (alignmentDir(x) + x[1].name.replaceFirst(/\.chimeric_marked\.bai$/, '.bai')) }
+    }
+    preBqsrManifest {
+        path { x -> alignmentDir(x) }
     }
     sizeSelectedCells {
         path { x -> alignmentDir(x) }
@@ -937,6 +984,21 @@ def restartTupleChannel(pathPattern, meta) {
 
 def restartPathChannel(pathPattern) {
     channel.fromPath(files(pathPattern), checkIfExists: true)
+}
+
+// A channel of tuple(meta, bam) for shards read from the pre-BQSR manifest; bamKey says which of a shard's BAMs to use.
+def shardBamChannel(shards, bamKey: String, referenceName: String) {
+    channel.fromList(shards)
+        .map { shard ->
+            def indexStr = shard.id.replaceFirst(/.*\./, '')
+            if (!indexStr.isInteger()) {
+                error("Cannot parse numeric collectIndex from shard '${shard.id}' in the pre-BQSR manifest. Expected format: <name>.<index>")
+            }
+            tuple(
+                [id: shard.id, bamBase: shard.id, collectIndex: indexStr as Integer, referenceName: referenceName],
+                file(shard[bamKey], checkIfExists: true),
+            )
+        }
 }
 
 def restartAlignedBamChannel(pathPattern, referenceName: String) {

@@ -1,3 +1,5 @@
+include { collectInOrder } from './workflowUtil.nf'
+
 def hasManualCellSelectionThresholds(params) {
     return params.minUmisPerCell != null ||
         params.maxUmisPerCell != null ||
@@ -57,6 +59,7 @@ def buildRestartInputPaths(outdir, referenceName, library, cbrbLabel, cellSelect
         readsPerCell: "${alignmentDir}/${library}.numReads_perCell.txt.gz",
         alignedBamPattern: "${alignmentDir}/${alignedBamPattern}",
         alignedBaiPattern: "${alignmentDir}/${alignedBaiPattern}",
+        preBqsrManifest: "${alignmentDir}/${library}.pre_bqsr_bams.tsv",
         readQualityMetrics: "${alignmentDir}/${library}.ReadQualityMetrics.txt",
         
         // cbrb outputs
@@ -79,4 +82,66 @@ def buildRestartInputPaths(outdir, referenceName, library, cbrbLabel, cellSelect
         selectedSparseDgeBarcodes: "${standardAnalysisDir}/barcodes.tsv.gz",
         doubletCalls: "${standardAnalysisDir}/${library}.selected.scDblFinder.tsv",
     ]
+}
+
+// The pre-BQSR manifest: one line per shard, saying where in the work directory the BAMs are that BQSR reads.  When
+// BQSR runs, only the BQSR BAM is published, and it arrives hours after the rest of the alignment outputs.  A run
+// restarted after the alignment stage uses the manifest to finish BQSR for the shards that have no published BAM yet.
+def preBqsrManifestText(rows) {
+    def lines = rows.collect { row -> [row.shard, row.geneFunctionBam, row.chimericMarkedBam].join('\t') }
+    return (['shard\tgene_function_bam\tchimeric_marked_bam'] + lines).join('\n') + '\n'
+}
+
+// Build the manifest from the per-shard channels of tuple(meta, bam).  Returns a channel with the manifest file, which
+// is emitted when every shard has both BAMs.  shardCount is a channel with the number of shards of the library: no
+// manifest is written for an incomplete set of shards (a run that is shutting down after a failure), because a restart
+// would take the shards it lists to be the whole library.
+def preBqsrManifestChannel(geneFunctionBams, chimericMarkedBams, shardCount, library: String) {
+    def rows = geneFunctionBams
+        .join(chimericMarkedBams)
+        .map { meta, geneFunctionBam, chimericMarkedBam ->
+            tuple(meta, [shard: meta.id, geneFunctionBam: geneFunctionBam.toUriString(), chimericMarkedBam: chimericMarkedBam.toUriString()])
+        }
+    return collectInOrder(rows)
+        .map { orderedRows -> [orderedRows] }
+        .combine(shardCount)
+        .filter { orderedRows, expectedCount -> orderedRows.size() == expectedCount }
+        .map { orderedRows, _expectedCount -> preBqsrManifestText(orderedRows) }
+        .collectFile(name: "${library}.pre_bqsr_bams.tsv")
+}
+
+/**
+ * Read the pre-BQSR manifest.  Returns one map per shard, in manifest order:
+ *   id                 shard name, e.g. <library>.3
+ *   publishedBam       where the BQSR BAM of the shard is published
+ *   geneFunctionBam    TAG_READ_WITH_GENE_FUNCTION BAM in the work directory (BaseRecalibrator input)
+ *   chimericMarkedBam  MARK_CHIMERIC_READS BAM in the work directory (ApplyBQSR input)
+ *   pending            true if the BQSR BAM is not published, i.e. BQSR did not finish for this shard
+ */
+def readPreBqsrManifest(manifestFile, alignmentDir) {
+    def shards = manifestFile.splitCsv(header: true, sep: '\t').collect { row ->
+        def publishedBam = "${alignmentDir}/${row.shard}.bam"
+        [
+            id: row.shard,
+            publishedBam: publishedBam,
+            geneFunctionBam: row.gene_function_bam,
+            chimericMarkedBam: row.chimeric_marked_bam,
+            pending: !file(publishedBam).exists(),
+        ]
+    }
+    if (shards.isEmpty()) {
+        error("No shards listed in ${manifestFile.toUriString()}")
+    }
+    return shards
+}
+
+// The work-directory BAMs that are needed to finish BQSR but no longer exist.  The recalibration table is built from
+// every shard, so every gene-function BAM is needed, plus the chimeric-marked BAM of each pending shard.
+def missingPreBqsrBams(shards) {
+    def pending = shards.findAll { shard -> shard.pending }
+    if (pending.isEmpty()) {
+        return []
+    }
+    def needed = shards.collect { shard -> shard.geneFunctionBam } + pending.collect { shard -> shard.chimericMarkedBam }
+    return needed.findAll { bam -> !file(bam).exists() }
 }
