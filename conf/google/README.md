@@ -65,7 +65,7 @@ To give the writers CPUs, `CORRECT_SCRNA_READ_PAIRS` (was 2 CPU / 8 GB) and `MAR
   included after this file, so `--forceStarSingleThread` still wins.
 - **`PREFILTER_VCF` 8 CPU / 8 GB (n2-highcpu-8):** little memory (peak 3.3 GiB reading the BCF) but many threads (`--NUM_THREADS` is the CPU count).
 - **`CALL_STAMPS_SVM_NUCLEI` 36 GB:** peaked at 29.4 GiB, too close to the 31 GiB of an n2-highmem-4, so it asks for an n2-highmem-8.
-- **E2 for short, single-threaded tools (2 CPU / 2 GB, e2-highcpu-2; retry on e2-standard-2 with 4 then 6 GB):** `CREATE_METACELLS`, `MAKE_TRIPLET_DGE`, `VALIDATE_ALIGNED_SAM` and the
+- **E2 for short, single-threaded tools (e2-standard-2, 2 CPU / 8 GB; 2 CPUs; one retry on e2-highmem-2 / 16 GB):** `CREATE_METACELLS`, `MAKE_TRIPLET_DGE`, `VALIDATE_ALIGNED_SAM` and the
   `MERGE_*` reporters (barcode correction, cell-to-sample, chimeric read, DGE summaries, doublet, filtered read, meta gene, read quality, RNA-seq, single-cell RNA-seq metrics).
   Their Drop-seq tools have no thread option; in run compression_2 every task took under 5 min of tool time and peaked under 1 GB. E2 is about 30% cheaper per hour than
   n2-standard-2 (saves about $0.03 per run: prices to be re-checked); the names are exact because wildcards are ignored. TO BE VERIFIED: first run's tool times and any retries.
