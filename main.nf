@@ -20,7 +20,7 @@ include { cell_selection_workflow                  } from './subworkflows/local/
 include { standard_analysis_workflow               } from './subworkflows/local/standard_analysis.nf'
 include { dropulation_workflow                     } from './subworkflows/local/dropulation.nf'
 include { MMC_fromSpecifiedMarkers_workflow } from './subworkflows/local/MMC_fromSpecifiedMarkers.nf'
-include { buildReferenceMetadataLocator; resolveReference } from './modules/local/ReferenceMetadataLocator.nf'
+include { buildReferenceMetadataLocator; resolveReference; shouldRunBqsr } from './modules/local/ReferenceMetadataLocator.nf'
 include { buildRestartInputPaths                   } from './modules/local/WorkflowPathUtil.nf'
 include { PIPELINE_INITIALISATION                  } from './subworkflows/local/utils_nfcore_nextflow_pipeline'
 include { PIPELINE_COMPLETION                      } from './subworkflows/local/utils_nfcore_nextflow_pipeline'
@@ -185,6 +185,8 @@ workflow {
         )
         alignedBam = align_locus_function_workflow.out.alignedBam
         alignedBai = align_locus_function_workflow.out.alignedBai
+        alignedBqsrBam = align_locus_function_workflow.out.alignedBqsrBam
+        alignedBqsrBai = align_locus_function_workflow.out.alignedBqsrBai
         sizeSelectedCells = align_locus_function_workflow.out.sizeSelectedCells
         sizeSelectedCellsMetrics = align_locus_function_workflow.out.sizeSelectedCellsMetrics
         dgeSummary = align_locus_function_workflow.out.dgeSummary
@@ -204,6 +206,7 @@ workflow {
         allowListMetrics = align_locus_function_workflow.out.allowListMetrics
     } else {
         alignedBai = channel.empty()
+        alignedBqsrBai = channel.empty()
         sizeSelectedCells = channel.empty()
         sizeSelectedCellsMetrics = channel.empty()
         chimericReadMetrics = channel.empty()
@@ -214,6 +217,7 @@ workflow {
         allowListMetrics = channel.empty()
         if (stoppingBefore('alignment', stopAt)) {
             alignedBam = channel.empty()
+            alignedBqsrBam = channel.empty()
             dgeSummary = channel.empty()
             chimericTranscripts = channel.empty()
             readsPerCell = channel.empty()
@@ -225,6 +229,8 @@ workflow {
             readQualityMetrics = channel.empty()
         } else {
             alignedBam = restartAlignedBamChannel(restartInputs.alignedBamPattern, referenceName)
+            // only the published BAM is available on restart
+            alignedBqsrBam = alignedBam
             dgeSummary = restartTupleChannel(restartInputs.dgeSummary, finalMeta)
             chimericTranscripts = restartTupleChannel(restartInputs.chimericTranscripts, finalMeta)
             readsPerCell = restartTupleChannel(restartInputs.readsPerCell, finalMeta)
@@ -236,6 +242,12 @@ workflow {
             readQualityMetrics = restartTupleChannel(restartInputs.readQualityMetrics, finalMeta)
         }
     }
+    // The single place that picks the BAM for donor assignment (the only consumer of base qualities) and the BAM that is
+    // published: the BQSR BAM if BQSR ran, otherwise the chimeric-marked BAM.  Everything else reads alignedBam, which
+    // is the pre-BQSR BAM, so it does not wait for BQSR.
+    def runBqsrStep = shouldRunBqsr(params.runBqsr, referenceMetadataLocator)
+    donorAssignmentBam = runBqsrStep ? alignedBqsrBam : alignedBam
+    donorAssignmentBai = runBqsrStep ? alignedBqsrBai : alignedBai
     if (shouldRunStage(startAt, stopAt,'cbrb')) {
         cbrb_workflow(
             sparseDgeMatrix,
@@ -385,7 +397,7 @@ workflow {
     if (params.vcf && shouldRunStage(startAt, stopAt,'dropulation')) {
         dropulation_workflow(
             selectedCellBarcodes,
-            alignedBam,
+            donorAssignmentBam,
             cbrbCellFeatures,
             selectedDge,
             selectedDgeSummary,
@@ -479,8 +491,8 @@ workflow {
     unmappedProperties              = unmappedProperties
 
     // aligned BAM outputs
-    alignedBam                      = alignedBam
-    alignedBai                      = alignedBai
+    alignedBam                      = donorAssignmentBam
+    alignedBai                      = donorAssignmentBai
     sizeSelectedCells               = sizeSelectedCells
     sizeSelectedCellsMetrics        = sizeSelectedCellsMetrics
     dgeSummary                      = dgeSummary

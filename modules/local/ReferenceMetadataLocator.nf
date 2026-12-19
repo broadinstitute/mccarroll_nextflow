@@ -170,6 +170,13 @@ def getContigsWithLabel(contigGroupsFile, label) {
     return keys
 }
 
+// BQSR runs only if requested and the reference has a dbSNP VCF.  Used by the alignment subworkflow and by main.nf to
+// choose the BAM that donor assignment reads.
+def shouldRunBqsr(runBqsr, referenceMetadataLocator) {
+    def hasDbSnp = referenceMetadataLocator.dbSnp != null && referenceMetadataLocator.dbSnp.exists()
+    return runBqsr && hasDbSnp
+}
+
 def loadMtSequences(contigGroupsFile) {
     return getContigsWithLabel(contigGroupsFile, 'MT')
 }
