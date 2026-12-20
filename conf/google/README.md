@@ -28,10 +28,11 @@ a repeat failure also grows memory (up to 3x).
 
 These are trials, not recommendations. Keep or revert each according to the results in the tuning log.
 
-- **2 CPU / 2 GB (n2-highcpu-2), memory 2 -> 4 -> 8 GB on retry:** `MERGE_MOLECULAR_BARCODE_DISTRIBUTION_BY_GENE`, `MERGE_SPLIT_DGES`,
-  `MERGE_GATHER_DIGITAL_ALLELE_FREQUENCIES`, `MERGE_UMI_READ_INTERVALS` (rewritten as streaming, threaded merges: Drop-seq #636 and #637,
-  dropseqrna #2925, whose PRs recommend about 2 CPUs / 2 GB and say a 1 GB heap works; the modules pass `--NUM_THREADS`), and `GATK4_APPLYBQSR` (peak RSS 0.5 GB
-  on an 8 GB VM in run 1, 11% of run cost). A 2 GB VM is tight for a 1.6 GB heap, so some retries are expected; a retry at 4 GB lands on an n2-standard-2.
+- **2 CPU / 2 GB (n2-highcpu-2), memory 2 -> 4 -> 8 GB on retry:** `MERGE_SPLIT_DGES` and `GATK4_APPLYBQSR` (peak RSS 0.5 GB on an 8 GB VM in run 1, 11% of run cost).
+  A 2 GB VM is tight for a 1.6 GB heap, so some retries are expected; a retry at 4 GB lands on an n2-standard-2.
+- **n2-highcpu-4, 4 CPU / 4 GB:** `MERGE_UMI_READ_INTERVALS` (streaming, threaded merge: Drop-seq #636, #637, dropseqrna #2925; peak 0.7 GB; 2.2x faster and 14% cheaper than highcpu-2).
+- **n2-standard-2, 2 CPU / 8 GB, heap 70% (since 2026-12-20):** `MERGE_MOLECULAR_BARCODE_DISTRIBUTION_BY_GENE` and `MERGE_GATHER_DIGITAL_ALLELE_FREQUENCIES`. Each failed once
+  (Batch 50002) on 2 GB in the 2G and 4G batch-size runs.
 - **4 CPUs, measured in run 2 (vs 2 CPUs in run 1, same memory).** An n2-standard-4 costs about 1.8x (8 GB steps) or 1.4x (16 GB steps) the 2-CPU VM per hour, so 4 CPUs
   pay only if the task time falls by more than that. Kept: `SINGLE_CELL_RNA_SEQ_METRICS_COLLECTOR` (38 -> 24 min) and `TAG_READ_WITH_GENE_FUNCTION` (59 -> 38 min), both 16 GB,
   cheaper per task; `SAMTOOLS_IMPORT` (29 -> 17 min, 8 GB, +11% cost; kept because it is rate-limiting). Kept for now while their code is optimized, all on the critical
