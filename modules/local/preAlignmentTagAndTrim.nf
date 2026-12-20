@@ -99,6 +99,8 @@ process PREALIGNMENT_TAG_AND_TRIM {
           --ADAPTER_TAG ZA \
           --WHICH_READ ${templateRead} \
           --NEW true \
+          --COMPRESSION_LEVEL ${task.ext.compressionLevel ?: 0} \
+          --WRITER_THREADS ${task.ext.writerThreads ?: 1} \
           --VALIDATION_STRINGENCY SILENT \
           ${task.ext.libdeflateArgs ?: ''}
     """

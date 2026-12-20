@@ -14,11 +14,13 @@ process MERGE_GATHER_DIGITAL_ALLELE_FREQUENCIES {
 
     script:
     output_file = "${library}.allele_freq.txt"
-    def javaMemMb = (task.memory.toMega() * 0.8) as int
+    def javaMemMb = (task.memory.toMega() * (task.ext.heapFraction ?: 0.8)) as int
     """
     MergeGatherDigitalAlleleFrequencies \
           -m ${javaMemMb}m \
           --INPUT ${digitalAlleleCounts.join(' --INPUT ')} \
-          --OUTPUT ${output_file}
+          --OUTPUT ${output_file} \
+          --NUM_THREADS ${task.cpus} \
+          ${task.ext.libdeflateArgs ?: ''}
     """
 }

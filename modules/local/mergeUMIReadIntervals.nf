@@ -14,12 +14,13 @@ process MERGE_UMI_READ_INTERVALS {
 
     script:
     output_file = meta.id + ".umi_read_intervals.tsv.gz"
-    def javaMemMb = (task.memory.toMega() * 0.8) as int
+    def javaMemMb = (task.memory.toMega() * (task.ext.heapFraction ?: 0.8)) as int
     """
     MergeUMIReadIntervals \
         -m ${javaMemMb}m \
         --INPUT ${perBamUMIReadIntervals.join(' --INPUT ')} \
         --OUTPUT ${output_file} \
+        --NUM_THREADS ${task.cpus} \
         ${task.ext.libdeflateArgs ?: ''}
     """
 }

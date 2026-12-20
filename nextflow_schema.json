@@ -333,6 +333,13 @@
       "description": "Add --USE_JDK_DEFLATER true --USE_JDK_INFLATER true to Drop-seq Java programs so they use htsjdk's libdeflate instead of the Intel GKL (de)flater. Set to false to use the Intel GKL instead.",
       "default": true
     },
+    "bamCompressionLevel": {
+      "type": "integer",
+      "description": "BGZF compression level (0-9) for the BAMs written by PolyATrimmer, CorrectScrnaReadPairs, TagReadWithGeneFunction, MarkChimericReads and DiscoverMetaGenes (metagene BAM). 0 is uncompressed.",
+      "default": 0,
+      "minimum": 0,
+      "maximum": 9
+    },
     "useCBRBInitialization": {
       "type": "boolean",
       "description": "DropSift cell selection option",

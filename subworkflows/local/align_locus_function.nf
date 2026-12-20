@@ -4,10 +4,8 @@ include { FGUMI_ZIPPER                                 } from '../../modules/loc
 // Java alternative to FGUMI_ZIPPER (see #163): re-enable these two includes and the commented block below.
 // include { PICARD_SORTSAM                               } from '../../modules/nf-core/picard/sortsam/main'
 // include { GATK4_MERGEBAMALIGNMENT                      } from '../../modules/nf-core/gatk4/mergebamalignment/main'
-include { GATK4_BASERECALIBRATOR                       } from '../../modules/nf-core/gatk4/baserecalibrator/main'
-include { GATK4_GATHERBQSRREPORTS                      } from '../../modules/nf-core/gatk4/gatherbqsrreports/main'
-include { GATK4_APPLYBQSR                              } from '../../modules/nf-core/gatk4/applybqsr/main'
-include { loadMtSequences                              } from '../../modules/local/ReferenceMetadataLocator.nf'
+include { bqsr_workflow                                } from './bqsr.nf'
+include { loadMtSequences ; shouldRunBqsr                  } from '../../modules/local/ReferenceMetadataLocator.nf'
 include { TAG_READ_WITH_GENE_FUNCTION                  } from '../../modules/local/tagReadWithGeneFunction.nf'
 include { MARK_CHIMERIC_READS                          } from '../../modules/local/markChimericReads.nf'
 include { VALIDATE_ALIGNED_SAM                         } from '../../modules/local/validateAlignedSam.nf'
@@ -36,6 +34,7 @@ include { CHECK_BARCODE_ACCEPTANCE_RATE                } from '../../modules/loc
 include { SEND_EMAIL                                   } from '../../modules/local/sendEmail.nf'
 include { alignmentDir                                 } from '../../modules/local/DirectoryUtil.nf'
 include { subpath                                      } from '../../modules/local/FileUtil.nf'
+include { preBqsrManifestChannel                       } from '../../modules/local/WorkflowPathUtil.nf'
 
 workflow align_locus_function_workflow {
     take:
@@ -115,57 +114,50 @@ workflow align_locus_function_workflow {
         FGUMI_ZIPPER.out.bam.map { meta, file -> tuple(meta + [id: meta.bamBase, referenceName: referenceMetadataLocator.referenceName], file) },
         referenceMetadataLocator.gtf
     )
-    hasDbSnp = referenceMetadataLocator.dbSnp != null && referenceMetadataLocator.dbSnp.exists()
-    if (params.runBqsr && !hasDbSnp) {
+    doBQSR = shouldRunBqsr(params.runBqsr, referenceMetadataLocator)
+    if (params.runBqsr && !doBQSR) {
         log.warn "runBqsr is true but the reference has no dbSNP VCF; skipping BQSR"
     }
-    doBQSR = params.runBqsr && hasDbSnp
     MARK_CHIMERIC_READS(
         TAG_READ_WITH_GENE_FUNCTION.out.taggedBam,
         params.strandStrategy,
         params.locusFunction,
         !doBQSR)
+    // alignedBams is always the MARK_CHIMERIC_READS output.  None of the counting or metrics steps below read base
+    // qualities, so they do not wait for BQSR.  alignedBqsrBams (APPLYBQSR output) is empty when BQSR is off; only donor
+    // assignment needs it (see main.nf).  It is the only BAM that is published when BQSR runs.
+    alignedBams = MARK_CHIMERIC_READS.out.chimericMarkedBam
+    alignedBais = MARK_CHIMERIC_READS.out.bai
     MERGE_MOLECULAR_BARCODE_DISTRIBUTION_BY_GENE(
         params.library,
         collectInOrder(MARK_CHIMERIC_READS.out.chimericTranscripts)
     )
     if (doBQSR) {
-        dbsnpIntervals = referenceMetadataLocator.dbSnpIntervals.exists() ? referenceMetadataLocator.dbSnpIntervals : []
-        GATK4_BASERECALIBRATOR(
-            TAG_READ_WITH_GENE_FUNCTION.out.taggedBam.map { meta, file ->
-                tuple(meta, file, [], dbsnpIntervals) // no index
-            },
-            tuple([], referenceMetadataLocator.referenceFasta),
-            tuple([], [referenceMetadataLocator.gzi, referenceMetadataLocator.fai]), // Apparently GATK4_BASERECALIBRATOR needs both the fai and gzi
-            tuple([], referenceMetadataLocator.sequenceDictionary),
-            tuple([], referenceMetadataLocator.dbSnp),
-            tuple([], referenceMetadataLocator.dbSnpIndex)
+        bqsr_workflow(
+            TAG_READ_WITH_GENE_FUNCTION.out.taggedBam,
+            MARK_CHIMERIC_READS.out.chimericMarkedBam,
+            referenceMetadataLocator
         )
-        // order the tables by collectIndex but give them all the same meta
-        gatherMeta = [id: params.library]
-        GATK4_GATHERBQSRREPORTS(collectInOrder(GATK4_BASERECALIBRATOR.out.table).map { file -> tuple(gatherMeta, file) })
-
-        // TODO: There has to be a simpler way, given that there is a single output table from GATK4_GATHERBQSRREPORTS.
-        ch_apply_bqsr = MARK_CHIMERIC_READS.out.chimericMarkedBam
-            .combine(GATK4_GATHERBQSRREPORTS.out.table)
-            .map { meta, bam, _meta, table ->
-                tuple(meta, bam, [], table, [])
-            }
-        GATK4_APPLYBQSR(
-            ch_apply_bqsr,
-            referenceMetadataLocator.referenceFasta,
-            [referenceMetadataLocator.gzi, referenceMetadataLocator.fai],
-            referenceMetadataLocator.sequenceDictionary
+        alignedBqsrBams = bqsr_workflow.out.bam
+        alignedBqsrBais = bqsr_workflow.out.bai
+        // The BQSR BAMs are published hours after everything else, and the BAMs they are made from are not published.
+        // This manifest says where those are in the work directory, so that a run restarted after this stage can
+        // finish BQSR for the shards whose BQSR BAM is not in the output directory yet (see main.nf).
+        preBqsrManifestFile = preBqsrManifestChannel(
+            TAG_READ_WITH_GENE_FUNCTION.out.taggedBam,
+            MARK_CHIMERIC_READS.out.chimericMarkedBam,
+            unmappedBams.count(),
+            params.library
         )
-        alignedBams = GATK4_APPLYBQSR.out.bam
-        alignedBais = GATK4_APPLYBQSR.out.bai
     }
     else {
-        alignedBams = MARK_CHIMERIC_READS.out.chimericMarkedBam
-        alignedBais = MARK_CHIMERIC_READS.out.bai
+        alignedBqsrBams = channel.empty()
+        alignedBqsrBais = channel.empty()
+        preBqsrManifestFile = channel.empty()
+        // Validate the BAM that gets published.  When BQSR runs, bqsr_workflow validates its own output.
+        VALIDATE_ALIGNED_SAM(alignedBams)
+        VALIDATE_SAM_FILE(alignedBams, referenceMetadataLocator.referenceFasta)
     }
-    VALIDATE_ALIGNED_SAM(alignedBams)
-    VALIDATE_SAM_FILE(alignedBams, referenceMetadataLocator.referenceFasta)
     numReadsPerCellExtension = "numReads_perCell.txt.gz"
     BAM_TAG_HISTOGRAM(
         alignedBams,
@@ -312,11 +304,15 @@ workflow align_locus_function_workflow {
     alignmentSummaryPdf = addMeta(finalMeta, PLOT_ALIGNMENT_SUMMARY.out.alignment_summary_pdf)
     readsPerCell = addMeta(finalMeta, MERGE_BAM_TAG_HISTOGRAMS.out.mergedBamTagHistograms)
     allowListMetrics = addMeta(finalMeta, MERGE_FILTERED_READ_METRICS.out.mergedFilteredReadMetrics)
+    preBqsrManifest = addMeta(finalMeta, preBqsrManifestFile)
 
     emit:
     properties               = outputProperties
     alignedBam               = alignedBams
     alignedBai               = alignedBais
+    alignedBqsrBam           = alignedBqsrBams
+    alignedBqsrBai           = alignedBqsrBais
+    preBqsrManifest          = preBqsrManifest
     chimericReadMetrics      = chimericReadMetrics
     chimericTranscripts      = chimericTranscripts
     sizeSelectedCells        = sizeSelectedCells

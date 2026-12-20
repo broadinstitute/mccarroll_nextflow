@@ -16,7 +16,7 @@ process MAKE_SPARSE_DGE {
     matrix = "matrix.mtx.gz"
     features = "features.tsv.gz"
     barcodes = "barcodes.tsv.gz"
-    def javaMemMb = (task.memory.toMega() * 0.8) as int
+    def javaMemMb = (task.memory.toMega() * (task.ext.heapFraction ?: 0.8)) as int
 
     """
     MergeDge \
@@ -27,6 +27,7 @@ process MAKE_SPARSE_DGE {
         --OUTPUT_HEADER false \
         --OUTPUT_FEATURES ${features} \
         --OUTPUT_CELLS ${barcodes} \
+        --NUM_THREADS ${task.cpus} \
         ${task.ext.libdeflateArgs ?: ''}
     """
 }

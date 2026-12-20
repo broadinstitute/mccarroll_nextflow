@@ -15,7 +15,6 @@ nextflow_function {
                 input[2] = "lib1"
                 input[3] = "auto"
                 input[4] = "auto"
-                input[5] = true
                 """
             }
         }
@@ -29,7 +28,6 @@ nextflow_function {
             assert paths.cellSelectionDir == "/data/output/hg19/cbrb/auto/cell_selection/auto"
             assert paths.sparseDgeMatrix == "/data/output/hg19/matrix.mtx.gz"
             assert paths.cellFeatures == "/data/output/hg19/lib1.cell_features.txt"
-            // doBQSR == true -> plain .bam pattern
             assert paths.alignedBamPattern == "/data/output/hg19/lib1.*.bam"
             assert paths.cbrbBarcodes == "/data/output/hg19/cbrb/auto/lib1_cell_barcodes.csv"
             assert paths.selectedCellBarcodes ==
@@ -49,7 +47,6 @@ nextflow_function {
                 input[2] = "lib1"
                 input[3] = "auto"
                 input[4] = "auto"
-                input[5] = false
                 """
             }
         }
@@ -67,9 +64,7 @@ nextflow_function {
             assert paths.cellSelectionDir ==
                 "gs://mybucket/alecw/nextflow_output/hg19/cbrb/auto/cell_selection/auto"
             assert paths.sparseDgeMatrix == "gs://mybucket/alecw/nextflow_output/hg19/matrix.mtx.gz"
-            // doBQSR == false -> chimeric_marked pattern
-            assert paths.alignedBamPattern ==
-                "gs://mybucket/alecw/nextflow_output/hg19/lib1.*.chimeric_marked.bam"
+            assert paths.alignedBamPattern == "gs://mybucket/alecw/nextflow_output/hg19/lib1.*.bam"
             assert paths.selectedCellBarcodes ==
                 "gs://mybucket/alecw/nextflow_output/hg19/cbrb/auto/cell_selection/auto/lib1.selectedCellBarcodes.txt"
 
@@ -93,7 +88,6 @@ nextflow_function {
                 input[2] = "lib1"
                 input[3] = "auto"
                 input[4] = "auto"
-                input[5] = true
                 """
             }
         }
@@ -125,7 +119,6 @@ nextflow_function {
                 input[2] = "lib1"
                 input[3] = "auto"
                 input[4] = "auto"
-                input[5] = true
                 """
             }
         }
@@ -133,6 +126,164 @@ nextflow_function {
         then {
             assert function.success
             assert function.result.alignmentDir == "gs://mybucket/out/hg19"
+        }
+    }
+
+    test("buildRestartInputPaths gives the pre-BQSR manifest path") {
+
+        function "buildRestartInputPaths"
+
+        when {
+            function {
+                """
+                input[0] = "gs://mybucket/out"
+                input[1] = "hg19"
+                input[2] = "lib1"
+                input[3] = "auto"
+                input[4] = "auto"
+                """
+            }
+        }
+
+        then {
+            assert function.success
+            assert function.result.preBqsrManifest == "gs://mybucket/out/hg19/lib1.pre_bqsr_bams.tsv"
+        }
+    }
+
+    test("preBqsrManifestText writes a header and one line per shard") {
+
+        function "preBqsrManifestText"
+
+        when {
+            function {
+                """
+                input[0] = [
+                    [shard: "lib1.0", geneFunctionBam: "gs://work/aa/lib1.0.mapped_tagged.bam", chimericMarkedBam: "gs://work/bb/lib1.0.chimeric_marked.bam"],
+                    [shard: "lib1.1", geneFunctionBam: "gs://work/cc/lib1.1.mapped_tagged.bam", chimericMarkedBam: "gs://work/dd/lib1.1.chimeric_marked.bam"],
+                ]
+                """
+            }
+        }
+
+        then {
+            assert function.success
+            assert function.result ==
+                "shard\tgene_function_bam\tchimeric_marked_bam\n" +
+                "lib1.0\tgs://work/aa/lib1.0.mapped_tagged.bam\tgs://work/bb/lib1.0.chimeric_marked.bam\n" +
+                "lib1.1\tgs://work/cc/lib1.1.mapped_tagged.bam\tgs://work/dd/lib1.1.chimeric_marked.bam\n"
+        }
+    }
+
+    test("readPreBqsrManifest marks shards without a published BAM as pending") {
+
+        function "readPreBqsrManifest"
+
+        setup {
+            // Shard 0 has its BQSR BAM published; shard 1 does not.
+            def alignmentDir = new File("${outputDir}/hg19")
+            alignmentDir.mkdirs()
+            new File(alignmentDir, "lib1.0.bam").text = ""
+            new File(alignmentDir, "lib1.pre_bqsr_bams.tsv").text =
+                "shard\tgene_function_bam\tchimeric_marked_bam\n" +
+                "lib1.0\t/work/aa/lib1.0.mapped_tagged.bam\t/work/bb/lib1.0.chimeric_marked.bam\n" +
+                "lib1.1\t/work/cc/lib1.1.mapped_tagged.bam\t/work/dd/lib1.1.chimeric_marked.bam\n"
+        }
+
+        when {
+            function {
+                """
+                input[0] = file("${outputDir}/hg19/lib1.pre_bqsr_bams.tsv")
+                input[1] = "${outputDir}/hg19"
+                """
+            }
+        }
+
+        then {
+            assert function.success
+            def shards = function.result
+            assert shards.size() == 2
+            assert shards[0].id == "lib1.0"
+            assert shards[0].publishedBam == "${outputDir}/hg19/lib1.0.bam"
+            assert shards[0].geneFunctionBam == "/work/aa/lib1.0.mapped_tagged.bam"
+            assert shards[0].chimericMarkedBam == "/work/bb/lib1.0.chimeric_marked.bam"
+            assert !shards[0].pending
+            assert shards[1].id == "lib1.1"
+            assert shards[1].pending
+        }
+    }
+
+    test("readPreBqsrManifest fails on a manifest without shards") {
+
+        function "readPreBqsrManifest"
+
+        setup {
+            new File("${outputDir}/empty.pre_bqsr_bams.tsv").text = "shard\tgene_function_bam\tchimeric_marked_bam\n"
+        }
+
+        when {
+            function {
+                """
+                input[0] = file("${outputDir}/empty.pre_bqsr_bams.tsv")
+                input[1] = "${outputDir}"
+                """
+            }
+        }
+
+        then {
+            assert function.failed
+        }
+    }
+
+    test("missingPreBqsrBams is empty when no shard is pending") {
+
+        function "missingPreBqsrBams"
+
+        when {
+            function {
+                """
+                input[0] = [
+                    [id: "lib1.0", geneFunctionBam: "/nonexistent/lib1.0.mapped_tagged.bam", chimericMarkedBam: "/nonexistent/lib1.0.chimeric_marked.bam", pending: false],
+                ]
+                """
+            }
+        }
+
+        then {
+            assert function.success
+            assert function.result == []
+        }
+    }
+
+    test("missingPreBqsrBams needs every gene-function BAM and the chimeric-marked BAM of pending shards") {
+
+        function "missingPreBqsrBams"
+
+        setup {
+            // Present: both gene-function BAMs and the chimeric-marked BAM of the shard that is not pending.
+            new File("${outputDir}/lib1.0.mapped_tagged.bam").text = ""
+            new File("${outputDir}/lib1.1.mapped_tagged.bam").text = ""
+            new File("${outputDir}/lib1.0.chimeric_marked.bam").text = ""
+        }
+
+        when {
+            function {
+                """
+                input[0] = [
+                    [id: "lib1.0", geneFunctionBam: "${outputDir}/lib1.0.mapped_tagged.bam", chimericMarkedBam: "${outputDir}/lib1.0.chimeric_marked.bam", pending: false],
+                    [id: "lib1.1", geneFunctionBam: "${outputDir}/lib1.1.mapped_tagged.bam", chimericMarkedBam: "${outputDir}/lib1.1.chimeric_marked.bam", pending: true],
+                    [id: "lib1.2", geneFunctionBam: "${outputDir}/lib1.2.mapped_tagged.bam", chimericMarkedBam: "${outputDir}/lib1.2.chimeric_marked.bam", pending: false],
+                ]
+                """
+            }
+        }
+
+        then {
+            assert function.success
+            assert function.result == [
+                "${outputDir}/lib1.2.mapped_tagged.bam".toString(),
+                "${outputDir}/lib1.1.chimeric_marked.bam".toString(),
+            ]
         }
     }
 }

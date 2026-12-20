@@ -20,7 +20,7 @@ process CREATE_META_GENE_BAM {
     script:
     output_file = "${meta.id}.metagene.bam"
     locusFunctionArgs = locusFunctionClpArguments(locusFunction)
-    def javaMemMb = (task.memory.toMega() * 0.8) as int
+    def javaMemMb = (task.memory.toMega() * (task.ext.heapFraction ?: 0.8)) as int
     """
     DiscoverMetaGenes \
     -m ${javaMemMb}m \
@@ -32,6 +32,9 @@ process CREATE_META_GENE_BAM {
         ${locusFunctionArgs} \
         --OUTPUT ${output_file} \
         --NUM_THREADS ${task.cpus} \
+        --COMPRESSION_LEVEL ${task.ext.compressionLevel ?: 0} \
+        --WRITER_THREADS ${task.ext.writerThreads ?: 1} \
+        --VALIDATION_STRINGENCY SILENT \
         ${task.ext.libdeflateArgs ?: ''}
     """
 }

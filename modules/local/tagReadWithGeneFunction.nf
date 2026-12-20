@@ -14,14 +14,15 @@ process TAG_READ_WITH_GENE_FUNCTION {
 
     script:
     output_file = meta.id + ".mapped_tagged.bam"
-    def javaMemMb = (task.memory.toMega() * 0.8) as int
+    def javaMemMb = (task.memory.toMega() * (task.ext.heapFraction ?: 0.8)) as int
     """
     TagReadWithGeneFunction \
           -m ${javaMemMb}m \
           --I ${inputBam} \
           --O ${output_file} \
           --ANNOTATIONS_FILE ${gtf} \
-          --COMPRESSION_LEVEL 0 \
+          --COMPRESSION_LEVEL ${task.ext.compressionLevel ?: 0} \
+          --WRITER_THREADS ${task.ext.writerThreads ?: 1} \
           --VALIDATION_STRINGENCY SILENT \
           --NUM_THREADS ${task.cpus} \
           ${task.ext.libdeflateArgs ?: ''}

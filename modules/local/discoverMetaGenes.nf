@@ -19,7 +19,7 @@ process DISCOVER_META_GENES {
     script:
     output_report = "${meta.id}.metagene_report.txt"
     locusFunctionArgs = locusFunctionClpArguments(locusFunction)
-    def javaMemMb = (task.memory.toMega() * 0.8) as int
+    def javaMemMb = (task.memory.toMega() * (task.ext.heapFraction ?: 0.8)) as int
     """
     DiscoverMetaGenes \
         -m ${javaMemMb}m \
@@ -30,6 +30,7 @@ process DISCOVER_META_GENES {
         ${locusFunctionArgs} \
         --REPORT ${output_report} \
         --NUM_THREADS ${task.cpus} \
+        --VALIDATION_STRINGENCY SILENT \
         ${task.ext.libdeflateArgs ?: ''}
     """
 }

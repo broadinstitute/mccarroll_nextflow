@@ -31,7 +31,7 @@ process DIGITAL_EXPRESSION {
     else {
         metagene_args = ""
     }
-    def javaMemMb = (task.memory.toMega() * 0.8) as int
+    def javaMemMb = (task.memory.toMega() * (task.ext.heapFraction ?: 0.8)) as int
     """
     DigitalExpression \
         -m ${javaMemMb}m \
@@ -51,6 +51,7 @@ process DIGITAL_EXPRESSION {
         ${locusFunctionArgs} \
         ${metagene_args} \
         --NUM_THREADS ${task.cpus} \
+        --VALIDATION_STRINGENCY SILENT \
         ${task.ext.libdeflateArgs ?: ''}
     """
 }

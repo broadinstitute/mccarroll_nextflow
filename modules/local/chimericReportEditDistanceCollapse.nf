@@ -13,7 +13,7 @@ process CHIMERIC_REPORT_EDIT_DISTANCE_COLLAPSE {
 
     script:
     output_file = meta.id + ".molBC.txt.gz"
-    def javaMemMb = (task.memory.toMega() * 0.8) as int
+    def javaMemMb = (task.memory.toMega() * (task.ext.heapFraction ?: 0.8)) as int
     """
     ChimericReportEditDistanceCollapse \
         -m ${javaMemMb}m \

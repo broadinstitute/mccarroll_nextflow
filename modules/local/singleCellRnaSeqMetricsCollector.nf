@@ -22,7 +22,7 @@ process SINGLE_CELL_RNA_SEQ_METRICS_COLLECTOR {
     bulk_output_file = "${meta.id}.rna_metrics"
     mtSequencesArgs = mtSequences.collect { seq -> "--MT_SEQUENCE ${seq}" }
     //  There is much sloppiness in GTF.  --VALIDATION_STRINGENCY SILENT causes problematic genes to be skipped.
-    def javaMemMb = (task.memory.toMega() * 0.8) as int
+    def javaMemMb = (task.memory.toMega() * (task.ext.heapFraction ?: 0.8)) as int
     // READER_THREADS and WORKER_THREADS are hidden options that replace NUM_THREADS.  The per-cell accumulation is the
     // bottleneck, so (per Drop-seq PR #611) use one reader and give every CPU to the workers.
     """

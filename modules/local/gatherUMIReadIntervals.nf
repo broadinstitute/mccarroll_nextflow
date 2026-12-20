@@ -19,7 +19,7 @@ process GATHER_UMI_READ_INTERVALS {
     script:
     output_file = meta.bamBase + ".umi_read_intervals.tsv.gz"
     locusFunctionArgs = locusFunctionClpArguments(locusFunction)
-    def javaMemMb = (task.memory.toMega() * 0.8) as int
+    def javaMemMb = (task.memory.toMega() * (task.ext.heapFraction ?: 0.8)) as int
     """
     GatherUMIReadIntervals \
         -m ${javaMemMb}m \
@@ -30,6 +30,7 @@ process GATHER_UMI_READ_INTERVALS {
         --STRAND_STRATEGY ${strandStrategy} \
         ${locusFunctionArgs} \
         --NUM_THREADS ${task.cpus} \
+        --VALIDATION_STRINGENCY SILENT \
         ${task.ext.libdeflateArgs ?: ''}
     """
 }

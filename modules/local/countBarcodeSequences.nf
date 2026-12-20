@@ -20,7 +20,7 @@ process COUNT_BARCODE_SEQUENCES {
     def baseRange = parsedBeadStructure.getBaseRangeForElementType(BeadStructure.ElementType.Cellular)
     def barcodedRead = parsedBeadStructure.getReadIndexForElementType(BeadStructure.ElementType.Cellular) + 1
     // Convert from zero-based to one-based indexing for Java command line argument
-    def javaMemMb = (task.memory.toMega() * 0.8) as int
+    def javaMemMb = (task.memory.toMega() * (task.ext.heapFraction ?: 0.8)) as int
     """
     CountBarcodeSequences \
         -m ${javaMemMb}m \
@@ -30,7 +30,7 @@ process COUNT_BARCODE_SEQUENCES {
         --ALLOWED_BARCODES '${allowedBarcodes}' \
         --OUTPUT '${output_file}' \
         --INPUT ${bams.join(' --INPUT ')} \
-        --NUM_THREADS ${task.cpus} \
+        --NUM_THREADS ${Math.min(task.cpus, bams.size())} \
         ${task.ext.libdeflateArgs ?: ''}
     """
 }

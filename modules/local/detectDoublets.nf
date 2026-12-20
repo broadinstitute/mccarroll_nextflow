@@ -25,7 +25,7 @@ process DETECT_DOUBLETS {
     output_file = "${meta.id}.doublets.txt"
     locusFunctionArgs = locusFunctionClpArguments(locusFunction)
     nonAutosomesString = nonAutosomes ? nonAutosomes.collect { seq -> "--IGNORED_CHROMOSOMES ${seq}" }.join(' ') : ''
-    def javaMemMb = (task.memory.toMega() * 0.8) as int
+    def javaMemMb = (task.memory.toMega() * (task.ext.heapFraction ?: 0.8)) as int
    """
     DetectDoublets -m ${javaMemMb}m \
         --INPUT_BAM ${inputBam} \
@@ -34,6 +34,7 @@ process DETECT_DOUBLETS {
         --SINGLE_DONOR_LIKELIHOOD_FILE ${donorAssignments} \
         --SAMPLE_FILE ${donorFile} \
         --OUTPUT ${output_file} \
+        --NUM_THREADS ${task.cpus} \
         --FORCED_RATIO 0.8 \
         ${locusFunctionArgs} \
         --STRAND_STRATEGY ${strandStrategy} \
@@ -41,6 +42,7 @@ process DETECT_DOUBLETS {
         ${nonAutosomesString} \
           --CELL_CONTAMINATION_ESTIMATE_FILE ${cbrbCellSelectionReport} \
           --ALLELE_FREQUENCY_ESTIMATE_FILE ${alleleFrequency} \
+          --VALIDATION_STRINGENCY SILENT \
           ${task.ext.libdeflateArgs ?: ''}
     """
 }

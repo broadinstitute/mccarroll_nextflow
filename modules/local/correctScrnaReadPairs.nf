@@ -52,7 +52,7 @@ process CORRECT_SCRNA_READ_PAIRS {
     def baseRange = parsedBeadStructure.getBaseRangeForElementType(BeadStructure.ElementType.Cellular)
     def barcodedRead = parsedBeadStructure.getReadIndexForElementType(BeadStructure.ElementType.Cellular) + 1
     // Convert from zero-based to one-based indexing for Java command line argument
-    def javaMemMb = (task.memory.toMega() * 0.8) as int
+    def javaMemMb = (task.memory.toMega() * (task.ext.heapFraction ?: 0.8)) as int
     """
     CorrectScrnaReadPairs -m ${javaMemMb}m \
         --INPUT ${bams.join(' --INPUT ')}  \
@@ -64,6 +64,9 @@ process CORRECT_SCRNA_READ_PAIRS {
         --TAG_BOTH_READS ${tagBothReads} \
         --METRICS '${metrics_file}' \
         --NUM_THREADS ${task.cpus} \
+        --COMPRESSION_LEVEL ${task.ext.compressionLevel ?: 0} \
+        --WRITER_THREADS ${task.ext.writerThreads ?: 1} \
+        --VALIDATION_STRINGENCY SILENT \
         ${task.ext.libdeflateArgs ?: ''}
     """
 }

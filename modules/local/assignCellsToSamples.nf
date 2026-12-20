@@ -32,7 +32,7 @@ process ASSIGN_CELLS_TO_SAMPLES {
     vcfIndex = "${vcf}.tbi"
     locusFunctionArgs = locusFunctionClpArguments(locusFunction)
     nonAutosomesString = nonAutosomes ? nonAutosomes.collect { seq -> "--IGNORED_CHROMOSOMES ${seq}" }.join(' ') : ''
-    def javaMemMb = (task.memory.toMega() * 0.8) as int
+    def javaMemMb = (task.memory.toMega() * (task.ext.heapFraction ?: 0.8)) as int
     
     """
     AssignCellsToSamples  -m ${javaMemMb}m \
@@ -47,9 +47,10 @@ process ASSIGN_CELLS_TO_SAMPLES {
           --CELL_CONTAMINATION_ESTIMATE_FILE ${cbrbCellSelectionReport} \
           --ALLELE_FREQUENCY_ESTIMATE_FILE ${alleleFrequency} \
           --FUNCTIONAL_STRATEGY ${functionalStrategy} \
-          --NUM_THREADS ${task.cpus} \
+          --NUM_THREADS ${task.ext.numThreads ?: task.cpus} \
           ${locusFunctionArgs} \
           ${nonAutosomesString} \
+          --VALIDATION_STRINGENCY SILENT \
           ${task.ext.libdeflateArgs ?: ''}
     """
 }

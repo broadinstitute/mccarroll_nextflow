@@ -31,7 +31,7 @@ process MARK_CHIMERIC_READS {
     output_metrics = meta.id + ".chimeric_read_metrics"
     output_chimeric_transcripts = meta.id + ".chimeric_transcripts.txt.gz"
     locusFunctionArgs = locusFunctionClpArguments(locusFunction)
-    def javaMemMb = (task.memory.toMega() * 0.8) as int
+    def javaMemMb = (task.memory.toMega() * (task.ext.heapFraction ?: 0.8)) as int
     """
     MarkChimericReads \
           -m ${javaMemMb}m \
@@ -41,7 +41,7 @@ process MARK_CHIMERIC_READS {
           --OUTPUT_REPORT ${output_chimeric_transcripts} \
           --STRAND_STRATEGY ${strandStrategy} \
           ${locusFunctionArgs} \
-          --COMPRESSION_LEVEL 0 \
+          --COMPRESSION_LEVEL ${task.ext.compressionLevel ?: 0} \
           --CREATE_INDEX ${createIndex} \
           --VALIDATION_STRINGENCY SILENT \
           --NUM_THREADS ${task.cpus} \
