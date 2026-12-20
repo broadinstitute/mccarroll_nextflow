@@ -30,6 +30,7 @@ process DISCOVER_META_GENES {
         ${locusFunctionArgs} \
         --REPORT ${output_report} \
         --NUM_THREADS ${task.cpus} \
+        --VALIDATION_STRINGENCY SILENT \
         ${task.ext.libdeflateArgs ?: ''}
     """
 }

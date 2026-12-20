@@ -30,6 +30,7 @@ process GATHER_UMI_READ_INTERVALS {
         --STRAND_STRATEGY ${strandStrategy} \
         ${locusFunctionArgs} \
         --NUM_THREADS ${task.cpus} \
+        --VALIDATION_STRINGENCY SILENT \
         ${task.ext.libdeflateArgs ?: ''}
     """
 }

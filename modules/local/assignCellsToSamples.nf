@@ -50,6 +50,7 @@ process ASSIGN_CELLS_TO_SAMPLES {
           --NUM_THREADS ${task.ext.numThreads ?: task.cpus} \
           ${locusFunctionArgs} \
           ${nonAutosomesString} \
+          --VALIDATION_STRINGENCY SILENT \
           ${task.ext.libdeflateArgs ?: ''}
     """
 }

@@ -19,6 +19,7 @@ process GATHER_READ_QUALITY_METRICS {
         --INPUT ${bam} \
         --OUTPUT ${output_file} \
         --NUM_THREADS ${task.cpus} \
+        --VALIDATION_STRINGENCY SILENT \
         ${task.ext.libdeflateArgs ?: ''}
     """
 }

@@ -51,6 +51,7 @@ process DIGITAL_EXPRESSION {
         ${locusFunctionArgs} \
         ${metagene_args} \
         --NUM_THREADS ${task.cpus} \
+        --VALIDATION_STRINGENCY SILENT \
         ${task.ext.libdeflateArgs ?: ''}
     """
 }

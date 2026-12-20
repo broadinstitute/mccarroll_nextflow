@@ -34,6 +34,7 @@ process CREATE_META_GENE_BAM {
         --NUM_THREADS ${task.cpus} \
         --COMPRESSION_LEVEL ${task.ext.compressionLevel ?: 0} \
         --WRITER_THREADS ${task.ext.writerThreads ?: 1} \
+        --VALIDATION_STRINGENCY SILENT \
         ${task.ext.libdeflateArgs ?: ''}
     """
 }

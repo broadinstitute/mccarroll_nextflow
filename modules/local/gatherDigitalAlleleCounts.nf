@@ -43,6 +43,7 @@ process GATHER_DIGITAL_ALLELE_COUNTS {
           --MULTI_GENES_PER_READ false \
           --READ_MQ ${readMq} \
           --NUM_THREADS ${task.cpus} \
+          --VALIDATION_STRINGENCY SILENT \
           ${task.ext.libdeflateArgs ?: ''}
     """
 }

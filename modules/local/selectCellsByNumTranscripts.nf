@@ -36,6 +36,7 @@ process SELECT_CELLS_BY_NUM_TRANSCRIPTS {
           ${locusFunctionArgs} \
           --STRAND_STRATEGY ${strandStrategy} \
           --NUM_THREADS ${task.cpus} \
+          --VALIDATION_STRINGENCY SILENT \
           ${task.ext.libdeflateArgs ?: ''}
     """
 }
