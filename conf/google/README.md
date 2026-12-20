@@ -17,12 +17,9 @@ CPUs are not scaled by retries: a retry raises memory only. Java programs use `e
 
 ## Retries
 
-On top of the `base.config` list (130-145, which includes 137, the exit of a Java out-of-memory because the containers set
-`-XX:OnOutOfMemoryError='kill -9 %p'`; 104 connection reset; 175-177 Fusion snapshots) these runs also retry:
-173 (Fusion could not reach storage before the task started; temporary), 174 (Fusion I/O error, or its upload of the outputs failed), and
-50002 (Batch lost contact with the VM; seen once, and the retry succeeded). 172 (a bucket, permission or quota problem) is not retried, because it fails
-the same way every time. Anything else finishes the in-flight tasks and stops (`finish`). Two retries; since most memory settings are `N.GB * task.attempt`,
-a repeat failure also grows memory (up to 3x).
+Retries come from the Seqera compute environment (`configure_tw_workspace.sh` in dropseqrna): exit codes 130-145, 104, 173-177 and 50001-50006, up to 3
+retries, otherwise `finish`. This config sets no retry strategy of its own, except `maxRetries = 1` on the E2 block. Since most memory settings are
+`N.GB * task.attempt`, a repeat failure also grows memory (up to 4x).
 
 ## Experimental settings (vm_right_sizing run 2, 2026-12-12)
 
