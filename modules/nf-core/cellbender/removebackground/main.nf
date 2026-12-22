@@ -5,7 +5,7 @@ process CELLBENDER_REMOVEBACKGROUND {
     label 'process_gpu'
 
     conda "${moduleDir}/environment.yml"
-    container "${ task.accelerator ? 'us.gcr.io/broad-dsde-methods/cellbender:0.3.2' :
+    container "${ task.accelerator ? 'us.gcr.io/broad-dsde-methods/cellbender:v0.5.0' :
         workflow.containerEngine in ['singularity', 'apptainer'] && !task.ext.singularity_pull_docker_container ?
         'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/eb/ebcf140f995f79fcad5c17783622e000550ff6f171771f9fc4233484ee6f63cf/data':
         'community.wave.seqera.io/library/cellbender_webcolors:156d413fdfc16cdb' }"
@@ -16,7 +16,6 @@ process CELLBENDER_REMOVEBACKGROUND {
     output:
     tuple val(meta), path("${prefix}.h5")               , emit: h5
     tuple val(meta), path("${prefix}_filtered.h5")      , emit: filtered_h5
-    tuple val(meta), path("${prefix}_posterior.h5")     , emit: posterior_h5
     tuple val(meta), path("${prefix}_cell_barcodes.csv"), emit: barcodes
     tuple val(meta), path("${prefix}_metrics.csv")      , emit: metrics
     tuple val(meta), path("${prefix}_report.html")      , emit: report, optional: true
@@ -45,7 +44,6 @@ process CELLBENDER_REMOVEBACKGROUND {
         """
         touch "${prefix}.h5"
         touch "${prefix}_filtered.h5"
-        touch "${prefix}_posterior.h5"
         touch "${prefix}_cell_barcodes.csv"
         touch "${prefix}_metrics.csv"
         touch "${prefix}_report.html"
