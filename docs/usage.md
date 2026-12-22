@@ -172,6 +172,16 @@ Whilst the default requirements set within the pipeline will hopefully work for 
 
 To change the resource requests, please see the [max resources](https://nf-co.re/docs/usage/configuration#max-resources) and [tuning workflow resources](https://nf-co.re/docs/usage/configuration#tuning-workflow-resources) section of the nf-core website.
 
+### Google Batch machine types
+
+Use `-profile mccarroll_nxf_google` to run on Google Batch. Add one machine-family profile to choose how the VM for each task is selected from its CPU and memory request (later profiles override earlier ones):
+
+- `mccarroll_nxf_google_n2`: exact N2 machines. This is the current default, so adding it changes nothing.
+- `mccarroll_nxf_google_e2`: exact E2 (economy) machines.
+- `mccarroll_nxf_google_auto`: no machine type is requested; Google Batch picks the VM.
+
+For example: `-profile mccarroll_nxf_google,mccarroll_nxf_google_auto`. CellBender always runs on an N1 machine with a T4 GPU. The reasons and benchmark results are in `conf/google/README.md`.
+
 ### Threading and the (de)flater codec
 
 Drop-seq Java programs that support `--NUM_THREADS` are run with `--NUM_THREADS ${task.cpus}`, so the number of threads follows the CPUs

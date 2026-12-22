@@ -10,7 +10,7 @@ Google Batch rounds a request up to a predefined machine type and bills the WHOL
 after it). Wildcard machine types are silently ignored when `NXF_CLOUDINFO_ENABLED=false`, as in our compute environments, so the `machineType` closure picks an
 exact machine: the smallest size in `[2, 4, 8, 16, 32, 48, 64, 80, 96, 128]` with enough CPUs and memory, `highcpu` if GB <= CPUs (1 GB/vCPU), `standard` if
 GB <= 4 x CPUs, otherwise `highmem` (8 GB/vCPU). Examples: 4 CPU / 16 GB is n2-standard-4; 2 CPU / 2 GB is n2-highcpu-2; 8 CPU / 30 GB is n2-standard-8.
-Set `MCCARROLL_NXF_MACHINE_FAMILY=e2` to run everything on E2 (benchmarking). The request only selects the VM; there is no per-task memory cap. The disk
+Machine-family profiles (add to the Google profile): `mccarroll_nxf_google_n2` (explicit name for the default, exact N2 machines), `mccarroll_nxf_google_e2`, `mccarroll_nxf_google_auto`. Add the profile `mccarroll_nxf_google_e2` (`--profile mccarroll_nxf_google_e2` in the CLP) to run everything on E2 (benchmarking), except CellBender, or `mccarroll_nxf_google_auto` to request no machine type at all and let Google Batch choose the VM from each task's CPUs and memory (the pinned E2 steps below are also left to Batch). The request only selects the VM; there is no per-task memory cap. The disk
 setting is deliberately not touched (the Seqera compute environment sets a 100 GB pd-balanced scratch disk, and `/tmp` is that disk).
 
 CPUs are not scaled by retries: a retry raises memory only. Java programs use `ext.heapFraction` (default 0.8, set in `resources.config`; override per program with `withName`) of the request as their heap.
