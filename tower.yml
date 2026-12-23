@@ -6,7 +6,9 @@ reports:
   "*/*/cbrb/*/*.svm_cbrb_parameter_estimation.pdf":
     display: "CBRB Parameter Estimation"
   "*/*/cbrb/*/*.pdf": # unfortunate that this pattern is so broad.
-    display: "CBRB PDF" 
+    display: "CBRB PDF"
+  "*/*/cbrb/*/*_report.html":
+    display: "CBRB Report"
   "*/*/cbrb/*/cell_selection/*/*.cell_selection_assignments.pdf":
     display: "Cell Selection"
   "*/*/cbrb/*/cell_selection/*/standard_analysis/*.standard_analysis.pdf":

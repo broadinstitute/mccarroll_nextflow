@@ -17,9 +17,6 @@
                 "test_filtered.h5"
             ],
             [
-                "test_posterior.h5"
-            ],
-            [
                 "test_cell_barcodes.csv"
             ],
             [
@@ -65,7 +62,7 @@
                         {
                             "id": "test"
                         },
-                        "test_posterior.h5:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        "test_cell_barcodes.csv:md5,d41d8cd98f00b204e9800998ecf8427e"
                     ]
                 ],
                 "3": [
@@ -73,7 +70,7 @@
                         {
                             "id": "test"
                         },
-                        "test_cell_barcodes.csv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        "test_metrics.csv:md5,d41d8cd98f00b204e9800998ecf8427e"
                     ]
                 ],
                 "4": [
@@ -81,7 +78,7 @@
                         {
                             "id": "test"
                         },
-                        "test_metrics.csv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        "test_report.html:md5,d41d8cd98f00b204e9800998ecf8427e"
                     ]
                 ],
                 "5": [
@@ -89,7 +86,7 @@
                         {
                             "id": "test"
                         },
-                        "test_report.html:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        "test.pdf:md5,d41d8cd98f00b204e9800998ecf8427e"
                     ]
                 ],
                 "6": [
@@ -97,7 +94,7 @@
                         {
                             "id": "test"
                         },
-                        "test.pdf:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        "test.log:md5,d41d8cd98f00b204e9800998ecf8427e"
                     ]
                 ],
                 "7": [
@@ -105,18 +102,10 @@
                         {
                             "id": "test"
                         },
-                        "test.log:md5,d41d8cd98f00b204e9800998ecf8427e"
-                    ]
-                ],
-                "8": [
-                    [
-                        {
-                            "id": "test"
-                        },
                         "ckpt.tar.gz:md5,68b329da9893e34099c7d8ad5cb9c940"
                     ]
                 ],
-                "9": [
+                "8": [
                     [
                         "CELLBENDER_REMOVEBACKGROUND",
                         "cellbender",
@@ -177,14 +166,6 @@
                             "id": "test"
                         },
                         "test.pdf:md5,d41d8cd98f00b204e9800998ecf8427e"
-                    ]
-                ],
-                "posterior_h5": [
-                    [
-                        {
-                            "id": "test"
-                        },
-                        "test_posterior.h5:md5,d41d8cd98f00b204e9800998ecf8427e"
                     ]
                 ],
                 "report": [
