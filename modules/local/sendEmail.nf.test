@@ -1,0 +1,143 @@
+nextflow_function {
+
+    name "Test sendEmail functions"
+    script "modules/local/sendEmail.nf"
+
+    test("Attachments under the limit are attached") {
+
+        function "mailWithAttachmentsOrList"
+
+        when {
+            function {
+                """
+                input[0] = 'subject'
+                input[1] = 'body'
+                input[2] = 'to@example.com'
+                input[3] = file("${projectDir}/test_data/test.cbrb_parameters.txt")
+                input[4] = 25.MB * 0.9
+                """
+            }
+        }
+
+        then {
+            assert function.success
+            assert function.result.body == 'body'
+            assert function.result.attach.toString() == "${projectDir}/test_data/test.cbrb_parameters.txt"
+        }
+
+    }
+
+    test("Attachments over the limit are listed, from a list of a Path, a File and a String") {
+
+        function "mailWithAttachmentsOrList"
+
+        when {
+            function {
+                """
+                input[0] = 'subject'
+                input[1] = 'Summary in /some/dir'
+                input[2] = 'to@example.com'
+                input[3] = [
+                    file("${projectDir}/test_data/test.cbrb_parameters.txt"),
+                    new File("${projectDir}/test_data/test.cbrb_parameters.txt"),
+                    "${projectDir}/test_data/test.cbrb_parameters.txt",
+                    'gs://some-bucket/some/report.pdf',
+                ]
+                input[4] = 10.B
+                """
+            }
+        }
+
+        then {
+            def path = "${projectDir}/test_data/test.cbrb_parameters.txt"
+            def size = new File(path).length()
+            assert function.success
+            assert function.result.attach == null
+            assert function.result.subject == 'subject'
+            assert function.result.to == 'to@example.com'
+            def lines = function.result.body.readLines()
+            assert lines[0] == 'Summary in /some/dir'
+            assert lines[1] == ''
+            assert lines[2].startsWith("The attachments total ")
+            assert lines[2].endsWith("too large to attach (limit 10 B encoded). They are at:")
+            assert lines[3] == "- ${path} (${size} B)"
+            assert lines[4] == "- ${path} (${size} B)"
+            assert lines[5] == "- ${path} (${size} B)"
+            assert lines[6] == "- gs://some-bucket/some/report.pdf (0)"
+            assert lines.size() == 7
+            assert !function.result.body.contains('file:')
+        }
+
+    }
+
+    test("Attachment objects list their file name and description") {
+
+        function "describeAttachment"
+
+        when {
+            function {
+                """
+                input[0] = new nextflow.mail.Attachment(
+                    [fileName: 'renamed.txt', description: 'CBRB parameters', contentId: 'cid1'],
+                    file("${projectDir}/test_data/test.cbrb_parameters.txt")
+                )
+                """
+            }
+        }
+
+        then {
+            def path = "${projectDir}/test_data/test.cbrb_parameters.txt"
+            def size = new File(path).length()
+            assert function.success
+            assert function.result == "${path} (${size} B) [file name: renamed.txt; description: CBRB parameters]"
+        }
+
+    }
+
+    test("Encoded size of attachments includes base64 overhead") {
+
+        function "encodedAttachmentsSize"
+
+        when {
+            function {
+                """
+                input[0] = [file("${projectDir}/test_data/test.cbrb_parameters.txt")].toArray()
+                """
+            }
+        }
+
+        then {
+            def size = new File("${projectDir}/test_data/test.cbrb_parameters.txt").length()
+            assert function.success
+            // nf-test returns the result through JSON, so the MemoryUnit comes back as a map
+            // like [bytes: 68, kilo: 0, ...].
+            assert function.result.bytes == Math.ceil(size * 4.0d / 3.0d * 78.0d / 76.0d) as long
+        }
+
+    }
+
+    test("No attachments are left as is") {
+
+        function "mailWithAttachmentsOrList"
+
+        when {
+            function {
+                """
+                input[0] = 'subject'
+                input[1] = 'body'
+                input[2] = 'to@example.com'
+                input[3] = []
+                input[4] = 10.B
+                """
+            }
+        }
+
+        then {
+            assert function.success
+            assert function.result.body == 'body'
+            assert function.result.attach == []
+        }
+
+    }
+
+}
